@@ -1,14 +1,14 @@
-# Phase 4: Write-ahead log
+# Phase 3: Write-ahead log
 
-Phase 4 saves every write to a write-ahead log (WAL) on disk before acknowledging it, and rebuilds the data from that log at startup. It has no checksums, batching, snapshots or file rotation: each write gets its own `fsync`, and there is a single log file.
+Phase 3 saves every write to a write-ahead log (WAL) on disk before acknowledging it, and rebuilds the data from that log at startup. It has no checksums, batching, snapshots or file rotation: each write gets its own `fsync`, and there is a single log file.
 
-Previous: [Phase 3: Sharding](../phase3-sharding/ARCHITECTURE.md) | Next: [Phase 5: Checksums](../phase5-checksums/ARCHITECTURE.md)
+Previous: [Phase 2: Sharding](../phase2-sharding/ARCHITECTURE.md) | Next: [Phase 4: Batching](../phase4-batching/ARCHITECTURE.md)
 
-## How it improves on phase 3
+## How it improves on phase 2
 
-Phases 1 to 3 keep data only in memory, so it is lost whenever the process stops.
+Phases 1 and 2 keep data only in memory, so it is lost whenever the process stops.
 
-| | Phase 3 | Phase 4 |
+| | Phase 2 | Phase 3 |
 | --- | --- | --- |
 | After a restart or crash | All data is lost | Acknowledged writes are restored |
 | Meaning of a `nil` error from `Set` | The value is in memory | The value is on disk |
@@ -16,11 +16,11 @@ Phases 1 to 3 keep data only in memory, so it is lost whenever the process stops
 
 **What it costs:** writes become much slower, because each one waits for the disk. Reads still use only memory.
 
-**What is still missing:** phase 4 cannot reliably detect damaged data. It should not hold important data until phase 5 adds checksums.
+**What is still missing:** phase 3 cannot reliably detect damaged data. It should not hold important data until phase 5 adds checksums.
 
 ## Write path
 
-Writes now go through one log writer goroutine, which handles them one at a time. Reads work as in phase 3.
+Writes now go through one log writer goroutine, which handles them one at a time. Reads work as in phase 2.
 
 ```mermaid
 sequenceDiagram
@@ -40,22 +40,22 @@ sequenceDiagram
 If a crash happens before the write is durable, the caller was never told that it succeeded, and it may or may not survive. If a crash happens after that point, the write is replayed from the WAL at startup.
 
 - **Durability:** readers never see a value that a crash could undo, because the map changes only after `fsync`.
-- **Atomicity:** the log defines one global write order. Compare-and-swap now runs in the log writer, and writes nothing if the value does not match.
-- **Throughput:** every write pays for its own `fsync`. At 1 ms each (an illustrative figure; it depends on the drive), the limit is about 1,000 writes per second. Phase 6 raises this limit.
+- **Ordering:** the log defines one global write order.
+- **Throughput:** every write pays for its own `fsync`. At 1 ms each (an illustrative figure; it depends on the drive), the limit is about 1,000 writes per second. Phase 4 raises this limit.
 
 Callers hand writes over on an unbuffered `writes` channel, so no writes are left in a buffer to drain or reject at shutdown.
 
 ## WAL format
 
-Each write is saved as one frame. The file starts with a format version number, which is 1 in phase 4.
+Each write is saved as one frame. The file starts with a format version number, which is 1 in phase 3.
 
 | Field, in order | Purpose |
 | --- | --- |
 | Length | Finds the end of the frame; reject values above a fixed maximum |
 | Sequence number | Exposes missing or out-of-order frames |
-| Payload | A list of sets and deletes; always exactly one in phases 4 and 5 |
+| Payload | A list of sets and deletes; always exactly one in phase 3 |
 
-Log resulting values (`SET x=5`), not operations (`INCR x`). Replaying the same frame twice then gives the same result, which phase 7 snapshots rely on.
+Log resulting values (`SET x=5`), not operations (`INCR x`). Replaying the same frame twice then gives the same result, which phase 6 snapshots rely on.
 
 Two choices prepare for later phases: the payload is already a list, and the file is already numbered, as `wal-000001.log`.
 
@@ -77,12 +77,13 @@ flowchart TD
 ```
 
 - **Valid frame:** it is complete, its length is within the maximum, its sequence number is the next one, and its payload can be decoded.
+- **Empty values:** a value of length zero is restored as an empty slice, never as `nil`, so `Get` behaves the same after a restart.
 - **Unfinished tail:** the file ends before its last frame does. This is an interrupted, unacknowledged write, so it is safe to remove.
 - **Anything else:** a bad length, a gap in sequence numbers or a payload that cannot be decoded is real corruption. `Open` returns `ErrCorrupt` rather than silently lose data.
 
-These checks cover only the structure of a frame. If the bytes of a value are damaged, phase 4 loads the wrong value without noticing.
+These checks cover only the structure of a frame. If the bytes of a value are damaged, phase 3 loads the wrong value without noticing.
 
-The file is never shortened, so it keeps growing and startup gets slower over time. Phase 7 fixes both.
+The file is never shortened, so it keeps growing and startup gets slower over time. Phase 6 fixes both.
 
 ## Failure handling and limits
 
@@ -98,7 +99,7 @@ The file is never shortened, so it keeps growing and startup gets slower over ti
 
 ## Public API
 
-The methods are unchanged from [phase 2](../phase2-compare-and-swap/ARCHITECTURE.md#public-api), but a `nil` error from a write now means the change is on disk. `Set`, `Delete` and `CompareAndSwap` block until then. Callers cannot cancel a write, so if the disk hangs, they hang too.
+The methods are unchanged from [phase 1](../phase1-in-memory/ARCHITECTURE.md#public-api), but a `nil` error from a write now means the change is on disk. `Set` and `Delete` block until then. Callers cannot cancel a write, so if the disk hangs, they hang too.
 
 `Config` gains one required field, which is the only change existing code needs:
 
@@ -122,5 +123,6 @@ The shared suite still runs. Put file access behind a small interface, so tests 
 - [ ] No acknowledged write is lost when a crash is simulated at any step, including writes that are cut short
 - [ ] Injected short writes and `fsync` errors stop all writes with `ErrFailed`
 - [ ] An unfinished tail is removed, and a bad length or a gap in sequence numbers returns `ErrCorrupt`
+- [ ] An empty value is still empty, not `nil`, after a restart
 - [ ] A second process cannot open the same directory
 - [ ] All tests from earlier phases still pass

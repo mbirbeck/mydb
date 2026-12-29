@@ -1,14 +1,14 @@
-# Phase 7: Snapshots and file rotation
+# Phase 6: Snapshots and file rotation
 
-Phase 7 saves the full state to a snapshot file from time to time, then deletes the log files it replaces. This is the last planned phase. The frame format does not change.
+Phase 6 saves the full state to a snapshot file from time to time, then deletes the log files it replaces. The frame format does not change.
 
-Previous: [Phase 6: Batching](../phase6-batching/ARCHITECTURE.md)
+Previous: [Phase 5: Checksums](../phase5-checksums/ARCHITECTURE.md) | Next: [Phase 7: Compare-and-swap](../phase7-compare-and-swap/ARCHITECTURE.md)
 
-## How it improves on phase 6
+## How it improves on phase 5
 
-In phase 6, the WAL is never shortened. It holds every write ever made, including old values that have since been replaced, and all of it is replayed at startup.
+In phase 5, the WAL is never shortened. It holds every write ever made, including old values that have since been replaced, and all of it is replayed at startup.
 
-| | Phase 6 | Phase 7 |
+| | Phase 5 | Phase 6 |
 | --- | --- | --- |
 | Disk use | Grows with the total number of writes | Depends on the size of the data plus recent writes |
 | Startup time | Grows with the total number of writes | One snapshot plus the recent log |
@@ -72,12 +72,13 @@ Snapshots run only in the background. If one fails, no data is lost, but the WAL
 Startup loads the newest snapshot instead of starting with an empty map, then replays only the segments after it.
 
 - Temporary files, and segments the snapshot already covers, are ignored and deleted.
+- Empty values in a snapshot are restored as empty, never as `nil`.
 - Only the newest segment may have an unfinished tail.
 - A damaged snapshot or a missing segment is real corruption, so `Open` returns `ErrCorrupt`.
 
 ## Public API
 
-The methods and errors are unchanged from [phase 4](../phase4-write-ahead-log/ARCHITECTURE.md#public-api). `Config` gains two optional fields:
+The methods and errors are unchanged from [phase 3](../phase3-write-ahead-log/ARCHITECTURE.md#public-api). `Config` gains two optional fields:
 
 ```go
 SnapshotBytes int64        // snapshot after this much new WAL data; 0 = default
@@ -91,5 +92,5 @@ The default for `SnapshotBytes` is not decided yet.
 - [ ] No acknowledged write is lost when a crash is simulated at any step of a rotation or snapshot
 - [ ] Old segments are deleted after a snapshot, and startup time no longer grows with the total number of writes
 - [ ] Reads and writes continue while a snapshot runs
-- [ ] Data directories created by phases 5 and 6 open without conversion
+- [ ] A data directory created by phase 5 opens without conversion
 - [ ] All tests from earlier phases still pass

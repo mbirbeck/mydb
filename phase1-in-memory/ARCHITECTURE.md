@@ -4,7 +4,7 @@ Phase 1 is a concurrent key-value store built from one Go map and one `sync.RWMu
 
 It has no compare-and-swap, sharding, disk access or snapshots, so all data is lost when the process exits.
 
-Next: [Phase 2: Compare-and-swap](../phase2-compare-and-swap/ARCHITECTURE.md)
+Next: [Phase 2: Sharding](../phase2-sharding/ARCHITECTURE.md)
 
 ## What this phase provides
 
@@ -14,6 +14,8 @@ There is no previous phase, so the comparison here is with using a plain Go map 
 | --- | --- | --- |
 | Concurrent use | Unsafe when any goroutine writes | Safe for any number of goroutines |
 | Stored values | Callers can change them through a shared slice | Copied in and out, so callers cannot change them by accident |
+| `nil` values | Accepted, and easy to confuse with a missing key | Rejected with `ErrNilValue` |
+| Empty keys | Accepted, though usually a mistake | Rejected with `ErrEmptyKey` |
 | Size limits | None | Maximum key and value sizes |
 | Interface | Tied to the map | A `Store` interface that later phases can implement without changing callers |
 
@@ -42,11 +44,14 @@ flowchart LR
 
 ```go
 // Store is a key-value store, safe for concurrent use.
+// Every method that takes a key returns ErrEmptyKey if the key is "".
 type Store interface {
     // Get returns a copy of the value for key, or ErrNotFound.
+    // When the error is nil, the value is never nil, though it may be empty.
     Get(key string) ([]byte, error)
 
     // Set creates or replaces the value for key.
+    // A nil value returns ErrNilValue; an empty value is allowed.
     Set(key string, value []byte) error
 
     // Delete removes key. Deleting a missing key is not an error.
@@ -70,17 +75,24 @@ func Open(cfg Config) (Store, error)
 | --- | --- |
 | `ErrNotFound` | The key does not exist |
 | `ErrTooLarge` | The key or value is over its size limit |
+| `ErrNilValue` | The value to store is `nil` |
+| `ErrEmptyKey` | The key is empty |
 | `ErrClosed` | The database has been closed |
 
 ### Edge cases
 
 | Case | Behavior |
 | --- | --- |
-| Empty key | Allowed, like any other key |
-| `Set` with a `nil` value | Stores an empty value |
+| `nil` key | Not possible in any method: keys are strings, so `Get(nil)` does not compile |
+| Empty key | `Get`, `Set` and `Delete` return `ErrEmptyKey` and change nothing; this also catches a `nil` byte slice converted to a string |
+| `Set` with a `nil` value | Returns `ErrNilValue` and changes nothing |
+| `Set` with an empty value, `[]byte{}` | Stores an empty value |
 | `Get` on an empty value | Returns an empty, non-`nil` slice |
+| `Get` that fails | Returns `nil` with the error, as is usual in Go |
 | Second call to `Close` | Returns `ErrClosed` |
 | Negative limit in `Config` | `Open` returns an error |
+
+A stored value is therefore never `nil`. Phase 7 relies on this, because a `nil` old value passed to `CompareAndSwap` means "the key must not exist". Take care when copying an empty value: `append([]byte(nil), value...)` returns `nil`, but `make` followed by `copy` does not.
 
 ## Tests
 
@@ -95,6 +107,8 @@ func testStore(t *testing.T, open func(t *testing.T, cfg Config) Store)
 | `Get` | A missing key returns `ErrNotFound`; an existing key returns its value |
 | `Set` | Creates a key; replaces a value; leaves other keys alone |
 | `Delete` | Removes a key; a missing key is not an error; a deleted key can be set again |
+| Empty keys | `Get`, `Set` and `Delete` with `""` return `ErrEmptyKey` and change nothing |
+| `nil` values | `Set` with `nil` returns `ErrNilValue` and leaves any existing value unchanged; an empty value is stored, and `Get` returns it as empty but not `nil` |
 | Copying | Changing the slice passed to `Set`, or returned by `Get`, does not change the stored value |
 | Limits | Keys and values exactly at the limit work; one byte over returns `ErrTooLarge` and changes nothing; zero limits use the defaults |
 | Closing | After `Close`, every method returns `ErrClosed` |
@@ -115,5 +129,7 @@ The benchmark uses `b.RunParallel` over many keys, with 100%, 90% and 50% reads.
 - [ ] `Get`, `Set`, `Delete` and `Close` pass their tests under Go's race detector
 - [ ] Readers never see a mixture of two values while other goroutines write
 - [ ] Changing a slice after `Set` or `Get` does not change the stored value
+- [ ] `Get`, `Set` and `Delete` reject an empty key
+- [ ] `Set` rejects a `nil` value, and a successful `Get` never returns one
 - [ ] Oversized keys and values, and calls after `Close`, return the right errors
-- [ ] A benchmark records throughput with many goroutines, as the baseline for phase 3
+- [ ] A benchmark records throughput with many goroutines, as the baseline for phase 2

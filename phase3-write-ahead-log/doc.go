@@ -1,4 +1,4 @@
 // Package mydb is an in-memory key-value store.
 //
-// Phase 3: splits the map into shards, each with its own lock.
+// Phase 3: saves every write to a write-ahead log on disk.
 package mydb

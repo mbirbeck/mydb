@@ -1,4 +1,4 @@
 // Package mydb is an in-memory key-value store.
 //
-// Phase 4: saves every write to a write-ahead log on disk.
+// Phase 6: adds background snapshots and file rotation.
 package mydb

@@ -1,14 +1,14 @@
-# Phase 6: Batching
+# Phase 4: Batching
 
-Phase 6 saves many concurrent writes with a single `fsync`, a technique also called group commit. It has no snapshots or file rotation, and the frame format does not change.
+Phase 4 saves many concurrent writes with a single `fsync`, a technique also called group commit. It has no checksums, snapshots or file rotation, and the frame format does not change.
 
-Previous: [Phase 5: Checksums](../phase5-checksums/ARCHITECTURE.md) | Next: [Phase 7: Snapshots and file rotation](../phase7-snapshots/ARCHITECTURE.md)
+Previous: [Phase 3: Write-ahead log](../phase3-write-ahead-log/ARCHITECTURE.md) | Next: [Phase 5: Checksums](../phase5-checksums/ARCHITECTURE.md)
 
-## How it improves on phase 5
+## How it improves on phase 3
 
-In phase 5, every write waits for its own `fsync`, and only one can run at a time.
+In phase 3, every write waits for its own `fsync`, and only one can run at a time.
 
-| | Phase 5 | Phase 6 |
+| | Phase 3 | Phase 4 |
 | --- | --- | --- |
 | Writes saved by one `fsync` | 1 | Every write waiting at that moment, up to a limit |
 | Maximum throughput if an `fsync` takes 1 ms | About 1,000 writes per second | About 100,000 per second with batches of 100 |
@@ -19,6 +19,8 @@ The 1 ms figure is illustrative; it depends on the drive.
 **What it costs:** a more complex log writer. The writes in a batch also succeed or fail together if the disk fails.
 
 **What stays the same:** the public API, the durability guarantee and the file format. A single caller writing alone sees no improvement, because there is nothing to share the `fsync` with.
+
+**What is still missing:** as in phase 3, damaged data cannot be reliably detected. A damaged frame can now affect every write in its batch, so this phase should not hold important data either. Phase 5 adds checksums.
 
 ## How batches form
 
@@ -57,22 +59,20 @@ for len(batch) < maxBatch {
 ```
 
 - **Size limit:** cap each batch by total bytes as well as by count, so a frame stays under its maximum length.
-- **Compare-and-swap:** it must also check earlier writes in the same batch, which are not in the map yet.
 - **Channel:** it stays unbuffered. Waiting callers block on the send, and the collecting loop still picks them up. Add a buffer only if a benchmark shows a clear gain.
 - **Not a transaction:** the writes in a batch are unrelated and only happened to arrive together. Letting callers group their own writes atomically would be a separate feature.
 
 ## Recovery
 
-Recovery works as in phase 5. Each batch is one frame with one checksum, so it is recovered whole or not at all.
+Recovery works as in phase 3. Each batch is one frame, so a batch that is cut short by a crash is removed as a whole. Without checksums, a last frame with the right length but the wrong contents may still be loaded.
 
 ## Public API
 
-Unchanged from [phase 4](../phase4-write-ahead-log/ARCHITECTURE.md#public-api).
+Unchanged from [phase 3](../phase3-write-ahead-log/ARCHITECTURE.md#public-api).
 
 ## Done when
 
-- [ ] A benchmark with many concurrent writers shows clearly higher throughput than phase 5
-- [ ] After a simulated crash, each batch is recovered whole or not at all, and no acknowledged write is lost
-- [ ] Several `CompareAndSwap` calls on one key in the same batch give the same results as running them one at a time
-- [ ] A data directory created by phase 5 opens without conversion
+- [ ] A benchmark with many concurrent writers shows clearly higher throughput than phase 3
+- [ ] After a simulated crash that cuts a write short, each batch is recovered whole or not at all, and no acknowledged write is lost
+- [ ] A data directory created by phase 3 opens without conversion
 - [ ] All tests from earlier phases still pass
