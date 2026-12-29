@@ -25,7 +25,20 @@ These apply to every phase:
 
 - The dataset fits in RAM.
 - The database runs on a single node.
-- Queries look up keys directly. Ordered range scans would need a B-tree instead of a hash map.
+- Callers look up one key at a time and do not need keys in order.
+
+### Why a hash map
+
+The store keeps its data in Go's built-in map, which is a hash map. The main alternative is a B-tree, which keeps keys sorted.
+
+| | Hash map | B-tree |
+| --- | --- | --- |
+| Get, set and delete | O(1) on average | O(log n) |
+| Range queries, prefix searches and sorted listing | Must scan every key | Fast |
+| Sharding | Simple: hash the key to choose a shard | Harder: splitting keys by hash loses the overall order |
+| Go support | Built in | Needs a third-party package or custom code |
+
+This database prioritises key read and write performance. A hash map finds a key in about the same number of steps however many keys are stored. A B-tree needs more steps as it grows: about 20 key comparisons for one million keys. This mainly benefits reads, because from phase 3 writes spend most of their time waiting for the disk.
 
 ## Design
 
