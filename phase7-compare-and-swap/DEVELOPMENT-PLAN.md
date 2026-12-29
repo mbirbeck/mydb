@@ -13,7 +13,7 @@ In phase 6, a caller that wants to update a value must call `Get` and then `Set`
 | Updating a value based on its current value | Can lose another caller's change | Safe: the swap fails if the value has changed |
 | Creating a key only if it is missing | Two callers can both believe they created it | Exactly one caller succeeds |
 
-**What it costs:** `Store` gains a method, so any other implementation of the interface, such as a test fake, must add it too. The log writer also has to compare values while it builds a batch.
+**What it costs:** the log writer has to compare values while it builds a batch.
 
 **What stays the same:** the existing methods, the durability guarantee, the file format and recovery.
 
@@ -38,7 +38,7 @@ sequenceDiagram
 ```
 
 - **Atomicity:** the comparison runs in the log writer, which handles all writes in one order, so no other write can come between the comparison and the change.
-- **Batching:** the log writer must also check earlier writes in the same batch, which are not in the map yet.
+- **Batching:** the log writer must also check earlier writes in the same batch, as it already does for `Delete` since phase 4. It now needs their values, not just whether the key exists.
 - **Logging:** a successful swap is saved as an ordinary set of the new value, so the frame format and recovery do not change. A failed swap writes nothing to the log.
 - **No match:** it returns `false` with no error and changes nothing. The caller can read the value again and retry. If the mismatch was caused by an earlier write in the same batch, the answer must wait until that batch is on disk. Otherwise it would reveal a change that a crash could still undo.
 - **Creating a key:** a `nil` old value means the key must not exist, so only one of several callers can create it.
@@ -51,7 +51,7 @@ One method is added to `Store`. This completes the public API.
 ```go
 // CompareAndSwap sets key to new only if its current value equals old.
 // A nil old means the key must not exist. A nil new returns ErrNilValue.
-CompareAndSwap(key string, old, new []byte) (bool, error)
+func (s *Store) CompareAndSwap(key string, old, new []byte) (bool, error)
 ```
 
 `Config` and the errors are unchanged. A `nil` new value returns `ErrNilValue`, as it does for `Set`, whether or not the old value matches. An empty key returns `ErrEmptyKey`, as in every other method.

@@ -60,6 +60,7 @@ for len(batch) < maxBatch {
 
 - **Size limit:** cap each batch by total bytes as well as by count, so a frame stays under its maximum length.
 - **Channel:** it stays unbuffered. Waiting callers block on the send, and the collecting loop still picks them up. Add a buffer only if a benchmark shows a clear gain.
+- **Deletes:** when the log writer checks whether a key exists, it must also look at earlier writes in the same batch, which are not in the map yet. If one of those writes is the reason a key is missing, `ErrNotFound` must wait until the batch is on disk. Otherwise it would reveal a change that a crash could still undo.
 - **Not a transaction:** the writes in a batch are unrelated and only happened to arrive together. Letting callers group their own writes atomically would be a separate feature.
 
 ## Recovery
@@ -74,5 +75,6 @@ Unchanged from [phase 3](../phase3-write-ahead-log/DEVELOPMENT-PLAN.md#public-ap
 
 - [ ] A benchmark with many concurrent writers shows clearly higher throughput than phase 3
 - [ ] After a simulated crash that cuts a write short, each batch is recovered whole or not at all, and no acknowledged write is lost
+- [ ] Sets and deletes of one key in the same batch give the same results as running them one at a time
 - [ ] A data directory created by phase 3 opens without conversion
 - [ ] All tests from earlier phases still pass

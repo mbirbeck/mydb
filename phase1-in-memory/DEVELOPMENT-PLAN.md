@@ -17,7 +17,7 @@ There is no previous phase, so the comparison here is with using a plain Go map 
 | `nil` values | Accepted, and easy to confuse with a missing key | Rejected with `ErrNilValue` |
 | Empty keys | Accepted, though usually a mistake | Rejected with `ErrEmptyKey` |
 | Size limits | None | Maximum key and value sizes |
-| Interface | Tied to the map | A `Store` interface that later phases can implement without changing callers |
+| Public API | The map itself | Methods on a `Store` type, so later phases can change how data is stored without changing callers |
 
 ## Assumptions
 
@@ -38,7 +38,7 @@ The store keeps its data in Go's built-in map, which is a hash map. The main alt
 | Sharding | Simple: hash the key to choose a shard | Harder: splitting keys by hash loses the overall order |
 | Go support | Built in | Needs a third-party package or custom code |
 
-This database prioritises key read and write performance. A hash map finds a key in about the same number of steps however many keys are stored. A B-tree needs more steps as it grows: about 20 key comparisons for one million keys. This mainly benefits reads, because from phase 3 writes spend most of their time waiting for the disk.
+This database prioritises key read and write performance. A hash map finds a key in about the same number of steps however many keys are stored. A B-tree needs more steps as it grows: about 20 key comparisons for one million keys. This mainly benefits reads, because from phase three writes spend most of their time waiting for the disk.
 
 ## Design
 
@@ -50,37 +50,38 @@ flowchart LR
 ```
 
 - **Reads:** `Get` takes the read lock and returns a copy of the value. Readers do not block each other.
-- **Writes:** `Set` and `Delete` take the write lock, so every other call waits until they finish. `Set` stores its own copy of the value.
-- **Close:** later calls return `ErrClosed`.
+- **Writes:** `Set` and `Delete` take the write lock, so every other call waits until they finish. `Set` stores its own copy of the value. `Delete` checks that the key exists and removes it under the same lock, so if several callers delete one key at once, only one succeeds.
 
 ## Public API
 
 ```go
 // Store is a key-value store, safe for concurrent use.
-// Every method that takes a key returns ErrEmptyKey if the key is "".
-type Store interface {
-    // Get returns a copy of the value for key, or ErrNotFound.
-    // When the error is nil, the value is never nil, though it may be empty.
-    Get(key string) ([]byte, error)
-
-    // Set creates or replaces the value for key.
-    // A nil value returns ErrNilValue; an empty value is allowed.
-    Set(key string, value []byte) error
-
-    // Delete removes key. Deleting a missing key is not an error.
-    Delete(key string) error
-
-    // Close releases all resources.
-    Close() error
+// Use New to create one; the zero value is not usable.
+type Store struct {
+    // unexported fields
 }
+
+// Get returns a copy of the value for key.
+func (s *Store) Get(key string) ([]byte, error)
+
+// Set creates or replaces the value for key.
+func (s *Store) Set(key string, value []byte) error
+
+// Delete removes the key.
+func (s *Store) Delete(key string) error
+
+// Close closes the database and releases all resources.
+func (s *Store) Close() error
 
 type Config struct {
     MaxKeyBytes   int // 0 = default, 1 KB (1,024 bytes)
     MaxValueBytes int // 0 = default, 1 MB (1,048,576 bytes)
 }
 
-func Open(cfg Config) (Store, error)
+func New(cfg Config) (*Store, error)
 ```
+
+`New` returns a concrete type, not an interface, because there is only one implementation, and methods can be added later without breaking callers. Callers that need an interface, such as for a test fake, can define their own with only the methods they use.
 
 ### Errors
 
@@ -97,13 +98,14 @@ func Open(cfg Config) (Store, error)
 | Case | Behavior |
 | --- | --- |
 | `nil` key | Not possible in any method: keys are strings, so `Get(nil)` does not compile |
+| `Delete` on a missing key | Returns `ErrNotFound` and changes nothing |
 | Empty key | `Get`, `Set` and `Delete` return `ErrEmptyKey` and change nothing; this also catches a `nil` byte slice converted to a string |
 | `Set` with a `nil` value | Returns `ErrNilValue` and changes nothing |
 | `Set` with an empty value, `[]byte{}` | Stores an empty value |
 | `Get` on an empty value | Returns an empty, non-`nil` slice |
 | `Get` that fails | Returns `nil` with the error, as is usual in Go |
 | Second call to `Close` | Returns `ErrClosed` |
-| Negative limit in `Config` | `Open` returns an error |
+| Negative limit in `Config` | `New` returns an error |
 
 A stored value is therefore never `nil`. Phase 7 relies on this, because a `nil` old value passed to `CompareAndSwap` means "the key must not exist".
 
@@ -115,7 +117,7 @@ Each later phase has its own copy of these tests and changes the setup only wher
 | --- | --- |
 | `Get` | A missing key returns `ErrNotFound`; an existing key returns its value |
 | `Set` | Creates a key; replaces a value; leaves other keys alone |
-| `Delete` | Removes a key; a missing key is not an error; a deleted key can be set again |
+| `Delete` | Removes a key; a missing key returns `ErrNotFound`, including on a second delete; a deleted key can be set again |
 | Empty keys | `Get`, `Set` and `Delete` with `""` return `ErrEmptyKey` and change nothing |
 | `nil` values | `Set` with `nil` returns `ErrNilValue` and leaves any existing value unchanged; an empty value is stored, and `Get` returns it as empty but not `nil` |
 | Copying | Changing the slice passed to `Set`, or returned by `Get`, does not change the stored value |
@@ -126,6 +128,7 @@ Each later phase has its own copy of these tests and changes the setup only wher
 Concurrency tests run with `go test -race`:
 
 - **No mixed values:** writers store values made of one repeated byte, and readers check that they never see a mixture.
+- **One successful delete:** many goroutines delete the same key at once. Exactly one succeeds, and the rest get `ErrNotFound`.
 - **Mixed calls:** `Get`, `Set` and `Delete` run at once on overlapping keys.
 - **Close during use:** calls either complete normally or return `ErrClosed`, with no panic or deadlock.
 
@@ -138,6 +141,7 @@ The benchmark uses `b.RunParallel` over many keys, with 100%, 90% and 50% reads.
 - [ ] `Get`, `Set`, `Delete` and `Close` pass their tests under Go's race detector
 - [ ] Readers never see a mixture of two values while other goroutines write
 - [ ] Changing a slice after `Set` or `Get` does not change the stored value
+- [ ] `Delete` returns `ErrNotFound` for a missing key
 - [ ] `Get`, `Set` and `Delete` reject an empty key
 - [ ] `Set` rejects a `nil` value, and a successful `Get` never returns one
 - [ ] Oversized keys and values, and calls after `Close`, return the right errors

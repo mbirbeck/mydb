@@ -41,6 +41,7 @@ If a crash happens before the write is durable, the caller was never told that i
 
 - **Durability:** readers never see a value that a crash could undo, because the map changes only after `fsync`.
 - **Ordering:** the log defines one global write order.
+- **Deleting a missing key:** the log writer checks whether the key exists before it writes a delete. If the key is missing, it returns `ErrNotFound` and writes nothing to the log.
 - **Throughput:** every write pays for its own `fsync`. At 1 ms each (an illustrative figure; it depends on the drive), the limit is about 1,000 writes per second. Phase 4 raises this limit.
 
 Callers hand writes over on an unbuffered `writes` channel, so no writes are left in a buffer to drain or reject at shutdown.
@@ -78,6 +79,7 @@ flowchart TD
 
 - **Valid frame:** it is complete, its length is within the maximum, its sequence number is the next one, and its payload can be decoded.
 - **Empty values:** a value of length zero is restored as an empty slice, never as `nil`, so `Get` behaves the same after a restart.
+- **Deletes during replay:** removing a key that is already missing is not an error here. `ErrNotFound` is only for callers.
 - **Unfinished tail:** the file ends before its last frame does. This is an interrupted, unacknowledged write, so it is safe to remove.
 - **Anything else:** a bad length, a gap in sequence numbers or a payload that cannot be decoded is real corruption. `Open` returns `ErrCorrupt` rather than silently lose data.
 
@@ -91,7 +93,7 @@ The file is never shortened, so it keeps growing and startup gets slower over ti
 | --- | --- |
 | `fsync` returns an error | Stop accepting writes and restart through recovery; a retry can falsely report success |
 | A file is created or renamed | Call `fsync` on the directory too, or the change may not survive power loss |
-| Crash before acknowledgement | Callers must retry safely, because the write may have survived |
+| Crash before acknowledgement | Callers must retry safely, because the write may have survived; a retried `Delete` that returns `ErrNotFound` may mean the first one worked |
 | Power loss partway through a write | The last frame can have the right length but the wrong contents, and may be loaded as valid; phase 5 fixes this |
 | Bytes damaged on disk | Often not noticed; phase 5 fixes this |
 | Disk failure | Needs replication or backups |
@@ -101,13 +103,19 @@ The file is never shortened, so it keeps growing and startup gets slower over ti
 
 The methods are unchanged from [phase 1](../phase1-in-memory/DEVELOPMENT-PLAN.md#public-api), but a `nil` error from a write now means the change is on disk. `Set` and `Delete` block until then. Callers cannot cancel a write, so if the disk hangs, they hang too.
 
-`Config` gains one required field, which is the only change existing code needs:
+`Open` replaces `New`, because it now opens existing data as well as creating a new database. It also locks the directory, so only one process can use it at a time, and runs recovery.
+
+```go
+func Open(cfg Config) (*Store, error)
+```
+
+`Config` gains one required field:
 
 ```go
 Dir string // where data is stored; required
 ```
 
-`Open` now also locks the directory, so only one process can use it at a time, and runs recovery.
+Existing code needs only these two changes: call `Open` instead of `New`, and set `Dir`.
 
 | New error | Meaning |
 | --- | --- |
@@ -116,7 +124,7 @@ Dir string // where data is stored; required
 
 ## Tests
 
-The tests from phase 2 are copied into this phase. Their setup changes, because `Open` now needs a directory: each test sets `Dir` to its own `t.TempDir()`.
+The tests from phase 2 are copied into this phase. Their setup changes: each test calls `Open` instead of `New`, and sets `Dir` to its own `t.TempDir()`.
 
 Put file access behind a small interface, so tests can inject errors and simulate a crash at every step. Testing with `kill -9` alone is not enough, because the operating system's page cache survives it.
 
@@ -126,5 +134,6 @@ Put file access behind a small interface, so tests can inject errors and simulat
 - [ ] Injected short writes and `fsync` errors stop all writes with `ErrFailed`
 - [ ] An unfinished tail is removed, and a bad length or a gap in sequence numbers returns `ErrCorrupt`
 - [ ] An empty value is still empty, not `nil`, after a restart
+- [ ] Deleting a missing key returns `ErrNotFound` and adds nothing to the log
 - [ ] A second process cannot open the same directory
 - [ ] All tests from earlier phases still pass

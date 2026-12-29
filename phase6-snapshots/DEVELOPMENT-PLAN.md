@@ -63,7 +63,7 @@ At every moment the disk holds enough to rebuild the full state.
 3. It calls `fsync` on the file, renames it into place, and calls `fsync` on the directory.
 4. Only then does it delete the older segments.
 
-Writes continue during the copy, so some newer values may slip into the snapshot. Replaying the new segment corrects this.
+Writes continue during the copy, so some newer values may slip into the snapshot. Replaying the new segment corrects this. A replayed delete may find its key already gone, which is not an error.
 
 Snapshots run only in the background. If one fails, no data is lost, but the WAL keeps growing until one succeeds.
 
