@@ -81,8 +81,6 @@ type Config struct {
 func New(cfg Config) (*Store, error)
 ```
 
-`New` returns a concrete type, not an interface, because there is only one implementation, and methods can be added later without breaking callers. Callers that need an interface, such as for a test fake, can define their own with only the methods they use.
-
 ### Errors
 
 | Error | Meaning |
