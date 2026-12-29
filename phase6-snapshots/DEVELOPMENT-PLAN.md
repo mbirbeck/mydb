@@ -2,7 +2,7 @@
 
 Phase 6 saves the full state to a snapshot file from time to time, then deletes the log files it replaces. The frame format does not change.
 
-Previous: [Phase 5: Checksums](../phase5-checksums/ARCHITECTURE.md) | Next: [Phase 7: Compare-and-swap](../phase7-compare-and-swap/ARCHITECTURE.md)
+Previous: [Phase 5: Checksums](../phase5-checksums/DEVELOPMENT-PLAN.md) | Next: [Phase 7: Compare-and-swap](../phase7-compare-and-swap/DEVELOPMENT-PLAN.md)
 
 ## How it improves on phase 5
 
@@ -78,7 +78,7 @@ Startup loads the newest snapshot instead of starting with an empty map, then re
 
 ## Public API
 
-The methods and errors are unchanged from [phase 3](../phase3-write-ahead-log/ARCHITECTURE.md#public-api). `Config` gains two optional fields:
+The methods and errors are unchanged from [phase 3](../phase3-write-ahead-log/DEVELOPMENT-PLAN.md#public-api). `Config` gains two optional fields:
 
 ```go
 SnapshotBytes int64        // snapshot after this much new WAL data; 0 = default

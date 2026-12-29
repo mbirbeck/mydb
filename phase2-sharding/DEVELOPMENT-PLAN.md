@@ -2,7 +2,7 @@
 
 Phase 2 splits the single map into a fixed number of shards, each with its own map and lock. The data is still held only in memory.
 
-Previous: [Phase 1: In-memory store](../phase1-in-memory/ARCHITECTURE.md) | Next: [Phase 3: Write-ahead log](../phase3-write-ahead-log/ARCHITECTURE.md)
+Previous: [Phase 1: In-memory store](../phase1-in-memory/DEVELOPMENT-PLAN.md) | Next: [Phase 3: Write-ahead log](../phase3-write-ahead-log/DEVELOPMENT-PLAN.md)
 
 ## How it improves on phase 1
 
@@ -36,7 +36,7 @@ flowchart LR
 
 ## Public API
 
-Unchanged from [phase 1](../phase1-in-memory/ARCHITECTURE.md#public-api).
+Unchanged from [phase 1](../phase1-in-memory/DEVELOPMENT-PLAN.md#public-api).
 
 ## Tests
 

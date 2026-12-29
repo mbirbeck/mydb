@@ -2,7 +2,7 @@
 
 Phase 3 saves every write to a write-ahead log (WAL) on disk before acknowledging it, and rebuilds the data from that log at startup. It has no checksums, batching, snapshots or file rotation: each write gets its own `fsync`, and there is a single log file.
 
-Previous: [Phase 2: Sharding](../phase2-sharding/ARCHITECTURE.md) | Next: [Phase 4: Batching](../phase4-batching/ARCHITECTURE.md)
+Previous: [Phase 2: Sharding](../phase2-sharding/DEVELOPMENT-PLAN.md) | Next: [Phase 4: Batching](../phase4-batching/DEVELOPMENT-PLAN.md)
 
 ## How it improves on phase 2
 
@@ -99,7 +99,7 @@ The file is never shortened, so it keeps growing and startup gets slower over ti
 
 ## Public API
 
-The methods are unchanged from [phase 1](../phase1-in-memory/ARCHITECTURE.md#public-api), but a `nil` error from a write now means the change is on disk. `Set` and `Delete` block until then. Callers cannot cancel a write, so if the disk hangs, they hang too.
+The methods are unchanged from [phase 1](../phase1-in-memory/DEVELOPMENT-PLAN.md#public-api), but a `nil` error from a write now means the change is on disk. `Set` and `Delete` block until then. Callers cannot cancel a write, so if the disk hangs, they hang too.
 
 `Config` gains one required field, which is the only change existing code needs:
 

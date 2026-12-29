@@ -2,7 +2,7 @@
 
 Phase 7 adds `CompareAndSwap`, which changes a value only if it is still what the caller expects. It builds on the log writer, batching and recovery from earlier phases. This is the last planned phase.
 
-Previous: [Phase 6: Snapshots and file rotation](../phase6-snapshots/ARCHITECTURE.md)
+Previous: [Phase 6: Snapshots and file rotation](../phase6-snapshots/DEVELOPMENT-PLAN.md)
 
 ## How it improves on phase 6
 

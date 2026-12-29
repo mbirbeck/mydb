@@ -4,7 +4,7 @@ Phase 1 is a concurrent key-value store built from one Go map and one `sync.RWMu
 
 It has no compare-and-swap, sharding, disk access or snapshots, so all data is lost when the process exits.
 
-Next: [Phase 2: Sharding](../phase2-sharding/ARCHITECTURE.md)
+Next: [Phase 2: Sharding](../phase2-sharding/DEVELOPMENT-PLAN.md)
 
 ## What this phase provides
 
