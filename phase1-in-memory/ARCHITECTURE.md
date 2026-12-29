@@ -92,15 +92,11 @@ func Open(cfg Config) (Store, error)
 | Second call to `Close` | Returns `ErrClosed` |
 | Negative limit in `Config` | `Open` returns an error |
 
-A stored value is therefore never `nil`. Phase 7 relies on this, because a `nil` old value passed to `CompareAndSwap` means "the key must not exist". Take care when copying an empty value: `append([]byte(nil), value...)` returns `nil`, but `make` followed by `copy` does not.
+A stored value is therefore never `nil`. Phase 7 relies on this, because a `nil` old value passed to `CompareAndSwap` means "the key must not exist".
 
 ## Tests
 
-The tests are written against the `Store` interface, not the phase 1 code, so every later phase can run the same suite:
-
-```go
-func testStore(t *testing.T, open func(t *testing.T, cfg Config) Store)
-```
+Each later phase has its own copy of these tests and changes the setup only where it needs to.
 
 | Area | Tests |
 | --- | --- |

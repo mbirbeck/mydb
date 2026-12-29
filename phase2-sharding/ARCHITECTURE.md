@@ -40,7 +40,7 @@ Unchanged from [phase 1](../phase1-in-memory/ARCHITECTURE.md#public-api).
 
 ## Tests
 
-The shared suite from phase 1 runs unchanged. Two checks are added:
+The phase 1 tests are copied into this phase and need no changes to their setup. Two checks are added:
 
 - **Distribution:** many different keys are spread evenly across the shards.
 - **Benchmark:** the phase 1 benchmark runs against phases 1 and 2 on the same machine.

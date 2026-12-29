@@ -116,7 +116,9 @@ Dir string // where data is stored; required
 
 ## Tests
 
-The shared suite still runs. Put file access behind a small interface, so tests can inject errors and simulate a crash at every step. Testing with `kill -9` alone is not enough, because the operating system's page cache survives it.
+The tests from phase 2 are copied into this phase. Their setup changes, because `Open` now needs a directory: each test sets `Dir` to its own `t.TempDir()`.
+
+Put file access behind a small interface, so tests can inject errors and simulate a crash at every step. Testing with `kill -9` alone is not enough, because the operating system's page cache survives it.
 
 ## Done when
 

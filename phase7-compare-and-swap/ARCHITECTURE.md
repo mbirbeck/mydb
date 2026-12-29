@@ -60,7 +60,7 @@ Stored values are never `nil`, so a `nil` old value can only mean "the key must 
 
 ## Tests
 
-These are added to the shared suite, and the randomized test now includes `CompareAndSwap`.
+These are added to the tests copied from phase 6, and the randomized test now includes `CompareAndSwap`.
 
 | Area | Tests |
 | --- | --- |
