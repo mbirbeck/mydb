@@ -1,0 +1,119 @@
+# Phase 1: In-memory store
+
+Phase 1 is a concurrent key-value store built from one Go map and one `sync.RWMutex`. It is a Go library, not a networked service: programs import it and call it directly, and the data lives inside their own process.
+
+It has no compare-and-swap, sharding, disk access or snapshots, so all data is lost when the process exits.
+
+Next: [Phase 2: Compare-and-swap](../phase2-compare-and-swap/ARCHITECTURE.md)
+
+## What this phase provides
+
+There is no previous phase, so the comparison here is with using a plain Go map directly.
+
+| | Plain Go map | Phase 1 |
+| --- | --- | --- |
+| Concurrent use | Unsafe when any goroutine writes | Safe for any number of goroutines |
+| Stored values | Callers can change them through a shared slice | Copied in and out, so callers cannot change them by accident |
+| Size limits | None | Maximum key and value sizes |
+| Interface | Tied to the map | A `Store` interface that later phases can implement without changing callers |
+
+## Assumptions
+
+These apply to every phase:
+
+- The dataset fits in RAM.
+- The database runs on a single node.
+- Queries look up keys directly. Ordered range scans would need a B-tree instead of a hash map.
+
+## Design
+
+```mermaid
+flowchart LR
+    R["Readers<br/>can share the lock"] --> L["One RWMutex"]
+    W["Writers<br/>need the lock alone"] --> L
+    L --> M["One Go map"]
+```
+
+- **Reads:** `Get` takes the read lock and returns a copy of the value. Readers do not block each other.
+- **Writes:** `Set` and `Delete` take the write lock, so every other call waits until they finish. `Set` stores its own copy of the value.
+- **Close:** later calls return `ErrClosed`.
+
+## Public API
+
+```go
+// Store is a key-value store, safe for concurrent use.
+type Store interface {
+    // Get returns a copy of the value for key, or ErrNotFound.
+    Get(key string) ([]byte, error)
+
+    // Set creates or replaces the value for key.
+    Set(key string, value []byte) error
+
+    // Delete removes key. Deleting a missing key is not an error.
+    Delete(key string) error
+
+    // Close releases all resources.
+    Close() error
+}
+
+type Config struct {
+    MaxKeyBytes   int // 0 = default, 1 KB (1,024 bytes)
+    MaxValueBytes int // 0 = default, 1 MB (1,048,576 bytes)
+}
+
+func Open(cfg Config) (Store, error)
+```
+
+### Errors
+
+| Error | Meaning |
+| --- | --- |
+| `ErrNotFound` | The key does not exist |
+| `ErrTooLarge` | The key or value is over its size limit |
+| `ErrClosed` | The database has been closed |
+
+### Edge cases
+
+| Case | Behavior |
+| --- | --- |
+| Empty key | Allowed, like any other key |
+| `Set` with a `nil` value | Stores an empty value |
+| `Get` on an empty value | Returns an empty, non-`nil` slice |
+| Second call to `Close` | Returns `ErrClosed` |
+| Negative limit in `Config` | `Open` returns an error |
+
+## Tests
+
+The tests are written against the `Store` interface, not the phase 1 code, so every later phase can run the same suite:
+
+```go
+func testStore(t *testing.T, open func(t *testing.T, cfg Config) Store)
+```
+
+| Area | Tests |
+| --- | --- |
+| `Get` | A missing key returns `ErrNotFound`; an existing key returns its value |
+| `Set` | Creates a key; replaces a value; leaves other keys alone |
+| `Delete` | Removes a key; a missing key is not an error; a deleted key can be set again |
+| Copying | Changing the slice passed to `Set`, or returned by `Get`, does not change the stored value |
+| Limits | Keys and values exactly at the limit work; one byte over returns `ErrTooLarge` and changes nothing; zero limits use the defaults |
+| Closing | After `Close`, every method returns `ErrClosed` |
+| Edge cases | Each row of the edge cases table |
+
+Concurrency tests run with `go test -race`:
+
+- **No mixed values:** writers store values made of one repeated byte, and readers check that they never see a mixture.
+- **Mixed calls:** `Get`, `Set` and `Delete` run at once on overlapping keys.
+- **Close during use:** calls either complete normally or return `ErrClosed`, with no panic or deadlock.
+
+A randomized test runs thousands of operations on both the store and a plain Go map, and checks that they always agree. It prints its random seed on failure, so the run can be repeated.
+
+The benchmark uses `b.RunParallel` over many keys, with 100%, 90% and 50% reads.
+
+## Done when
+
+- [ ] `Get`, `Set`, `Delete` and `Close` pass their tests under Go's race detector
+- [ ] Readers never see a mixture of two values while other goroutines write
+- [ ] Changing a slice after `Set` or `Get` does not change the stored value
+- [ ] Oversized keys and values, and calls after `Close`, return the right errors
+- [ ] A benchmark records throughput with many goroutines, as the baseline for phase 3
