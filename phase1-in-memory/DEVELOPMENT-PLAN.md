@@ -5,7 +5,7 @@ Next: [Phase 2: Sharding](../phase2-sharding/DEVELOPMENT-PLAN.md)
 
 Phase 1 is a concurrent key-value byte store. It is a Go library, so programs import and use it directly. All data is lost when the process exits.
 
-This database prioritises key read and write performance. So the database stores its data in Go's built-in hash map, as this provides O(1) average time for read, writes, and deletes. Once we get to phase 3 this mainly benefits our read performance, because writes will spend most of their time waiting for disk access.
+This database prioritises key read and write performance, so the database stores its data in Go's built-in hash map, as this provides O(1) average time for read, writes, and deletes. Once we get to phase 3 this mainly benefits read performance, because writes will spend most of their time waiting for disk access.
 
  The table below compares the phase 1 implementation with a plain Go map.
 | | Plain Go map | Phase 1 |
@@ -63,14 +63,13 @@ func New(cfg Config) (*Store, error)
 | Error | Meaning |
 | --- | --- |
 | `ErrNotFound` | The key does not exist |
-| `ErrTooLarge` | The key or value is over its size limit |
+| `ErrKeyTooLarge` | The key is over its size limit |
+| `ErrValueTooLarge` | The value is over its size limit |
 | `ErrNilValue` | The value to store is `nil` |
 | `ErrEmptyKey` | The key is empty |
 | `ErrClosed` | The database has been closed |
 
 ## Tests
-
-Each later phase has its own copy of these tests and changes the setup only where it needs to.
 
 ### Functional area tests
 
@@ -80,7 +79,7 @@ Each later phase has its own copy of these tests and changes the setup only wher
 | `Set` | Creates a key; replaces a value; leaves other keys alone |
 | `Delete` | Removes a key; leaves other keys alone; a deleted key can be set again |
 | Copying | Changing the slice passed to `Set`, or returned by `Get`, does not change the stored value |
-| Limits | Keys and values exactly at the limit work; one byte over returns `ErrTooLarge` and changes nothing; zero limits use the defaults |
+| Limits | Keys and values exactly at the limit work; a key one byte over returns `ErrKeyTooLarge`, a value one byte over returns `ErrValueTooLarge`, and neither changes anything; zero limits use the defaults |
 | Closing | After `Close`, `Get`, `Set` and `Delete` return `ErrClosed` |
 
 ### Edge case tests
@@ -101,14 +100,16 @@ These run with `go test -race`:
 
 | Concurrency test | What it checks |
 | --- | --- |
-| No mixed values | Writers store values made of one repeated byte, and readers check that they never see a mixture |
+| No mixed values | Writers store values made of one repeated byte, and readers check that they never see a mixture. This test makes sure that when one goroutine reads a value while another is replacing it, the reader gets either the whole old value or the whole new one, never a corrupted mix of both |
 | One successful delete | Many goroutines delete the same key at once. Exactly one succeeds, and the rest get `ErrNotFound` |
-| Mixed calls | `Get`, `Set` and `Delete` run at once on overlapping keys |
+| Mixed calls | `Get`, `Set` and `Delete` run at once on overlapping keys. This test makes sure that many goroutines can call Get, Set and Delete on the same keys at the same time without crashing the store, making it hang or accessing the map unsafely. |
 | Close during use | Calls either complete normally or return `ErrClosed`, with no panic or deadlock |
 
-### Randomized test and benchmark
+### Randomized test
 
 A randomized test runs thousands of operations on both the store and a plain Go map, and checks that they always agree. It prints its random seed on failure, so the run can be repeated.
+
+### Benchmark
 
 The benchmark uses `b.RunParallel` over many keys, with 100%, 90% and 50% reads.
 
