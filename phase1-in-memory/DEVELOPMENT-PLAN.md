@@ -1,15 +1,12 @@
 # Phase 1: In-memory store
 
-Phase 1 is a concurrent key-value store built from one Go map and one `sync.RWMutex`. It is a Go library, not a networked service: programs import it and call it directly, and the data lives inside their own process.
-
-It has no compare-and-swap, sharding, disk access or snapshots, so all data is lost when the process exits.
+Phase 1 is a concurrent key-value store built from one Go map and one `sync.RWMutex`. It is a Go library, not a networked service, so programs import and use it directly. All data is lost when the process exits.
 
 Next: [Phase 2: Sharding](../phase2-sharding/DEVELOPMENT-PLAN.md)
 
 ## What this phase provides
 
-There is no previous phase, so the comparison here is with using a plain Go map directly.
-
+An in-memory key value byte store.
 | | Plain Go map | Phase 1 |
 | --- | --- | --- |
 | Concurrent use | Unsafe when any goroutine writes | Safe for any number of goroutines |
