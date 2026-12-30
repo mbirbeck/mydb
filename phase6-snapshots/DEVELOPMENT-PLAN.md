@@ -1,8 +1,8 @@
 # Phase 6: Snapshots and file rotation
 
-Phase 6 saves the full state to a snapshot file from time to time, then deletes the log files it replaces. The frame format does not change.
-
 Previous: [Phase 5: Checksums](../phase5-checksums/DEVELOPMENT-PLAN.md) | Next: [Phase 7: Compare-and-swap](../phase7-compare-and-swap/DEVELOPMENT-PLAN.md)
+
+Phase 6 saves the full state to a snapshot file from time to time, then deletes the log files it replaces. The frame format does not change.
 
 ## How it improves on phase 5
 

@@ -1,8 +1,8 @@
 # Phase 2: Sharding
 
-Phase 2 splits the single map into a fixed number of shards, each with its own map and lock. The data is still held only in memory.
-
 Previous: [Phase 1: In-memory store](../phase1-in-memory/DEVELOPMENT-PLAN.md) | Next: [Phase 3: Write-ahead log](../phase3-write-ahead-log/DEVELOPMENT-PLAN.md)
+
+Phase 2 splits the single map into a fixed number of shards, each with its own map and lock. The data is still held only in memory.
 
 ## How it improves on phase 1
 

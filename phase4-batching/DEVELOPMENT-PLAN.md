@@ -1,8 +1,8 @@
 # Phase 4: Batching
 
-Phase 4 saves many concurrent writes with a single `fsync`, a technique also called group commit. It has no checksums, snapshots or file rotation, and the frame format does not change.
-
 Previous: [Phase 3: Write-ahead log](../phase3-write-ahead-log/DEVELOPMENT-PLAN.md) | Next: [Phase 5: Checksums](../phase5-checksums/DEVELOPMENT-PLAN.md)
+
+Phase 4 saves many concurrent writes with a single `fsync`, a technique also called group commit. It has no checksums, snapshots or file rotation, and the frame format does not change.
 
 ## How it improves on phase 3
 

@@ -1,8 +1,8 @@
 # Phase 5: Checksums
 
-Phase 5 adds a CRC32C checksum to every WAL frame, so recovery detects damaged data instead of loading it. Batching works as in phase 4, and there are still no snapshots or file rotation.
-
 Previous: [Phase 4: Batching](../phase4-batching/DEVELOPMENT-PLAN.md) | Next: [Phase 6: Snapshots and file rotation](../phase6-snapshots/DEVELOPMENT-PLAN.md)
+
+Phase 5 adds a CRC32C checksum to every WAL frame, so recovery detects damaged data instead of loading it. Batching works as in phase 4, and there are still no snapshots or file rotation.
 
 ## How it improves on phase 4
 
