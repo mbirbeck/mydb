@@ -68,6 +68,9 @@ func New(cfg Config) (*Store, error)
 | `ErrNilValue` | The value to store is `nil` |
 | `ErrEmptyKey` | The key is empty |
 | `ErrClosed` | The database has been closed |
+| `ErrInvalidConfig` | A limit in `Config` is negative |
+
+When `Get` returns an error, the value is `nil`.
 
 ## Tests
 
@@ -79,7 +82,7 @@ func New(cfg Config) (*Store, error)
 | `Set` | Creates a key; replaces a value; leaves other keys alone |
 | `Delete` | Removes a key; leaves other keys alone; a deleted key can be set again |
 | Copying | Changing the slice passed to `Set`, or returned by `Get`, does not change the stored value |
-| Limits | Keys and values exactly at the limit work; a key one byte over returns `ErrKeyTooLarge`, a value one byte over returns `ErrValueTooLarge`, and neither changes anything; zero limits use the defaults |
+| Limits | Keys and values exactly at the limit work; a key one byte over returns `ErrKeyTooLarge` from `Get`, `Set` and `Delete`; a value one byte over returns `ErrValueTooLarge`; neither changes anything; zero limits use the defaults |
 | Closing | After `Close`, `Get`, `Set` and `Delete` return `ErrClosed` |
 
 ### Edge case tests
@@ -92,7 +95,8 @@ func New(cfg Config) (*Store, error)
 | `Set` with an empty value, `[]byte{}` | Returns no error; the key then exists, and an existing value is replaced |
 | `Get` on an empty value | Returns no error and a slice that has length 0 but is not `nil` |
 | Second call to `Close` | The first call returns no error, and the second returns `ErrClosed` |
-| Negative limit in `Config` | `New` returns an error and a `nil` store for a negative `MaxKeyBytes`, and for a negative `MaxValueBytes` |
+| `Get` that fails | Returns a `nil` value with each of `ErrNotFound`, `ErrEmptyKey`, `ErrKeyTooLarge` and `ErrClosed` |
+| Negative limit in `Config` | `New` returns `ErrInvalidConfig` and a `nil` store for a negative `MaxKeyBytes`, and for a negative `MaxValueBytes` |
 
 ### Concurrency tests
 
