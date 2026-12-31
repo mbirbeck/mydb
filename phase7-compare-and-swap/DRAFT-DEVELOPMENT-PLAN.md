@@ -1,6 +1,6 @@
-# Phase 7: Compare-and-swap
+# DRAFT - Phase 7: Compare-and-swap
 
-Previous: [Phase 6: Snapshots and file rotation](../phase6-snapshots/DEVELOPMENT-PLAN.md)
+Previous: [Phase 6: Snapshots and file rotation](../phase6-snapshots/DRAFT-DEVELOPMENT-PLAN.md)
 
 Phase 7 adds `CompareAndSwap`, which changes a value only if it is still what the caller expects. It builds on the log writer, batching and recovery from earlier phases. This is the last planned phase.
 
@@ -71,7 +71,7 @@ These are added to the tests copied from phase 6, and the randomized test now in
 | Empty key | Returns `ErrEmptyKey` and changes nothing |
 | `nil` new value | Returns `ErrNilValue` and changes nothing, whether or not the old value matches |
 | Copying | Changing the new slice afterwards does not change the stored value |
-| Limits and closing | An oversized key or new value returns `ErrTooLarge`; a call after `Close` returns `ErrClosed` |
+| Limits and closing | An oversized key returns `ErrKeyTooLarge`; an oversized new value returns `ErrValueTooLarge`; a call after `Close` returns `ErrClosed` |
 
 Concurrency tests run with `go test -race`:
 

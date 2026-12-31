@@ -24,7 +24,7 @@ type Store struct {
 	maxKeyBytes   int
 	maxValueBytes int
 
-	mu     sync.RWMutex // protects data and closed
+	mu     sync.RWMutex
 	data   map[string][]byte
 	closed bool
 }
@@ -118,8 +118,7 @@ func (s *Store) Delete(key string) error {
 	return nil
 }
 
-// Close closes the database and releases all resources. Calling it again
-// returns ErrClosed.
+// Close closes the database and releases all resources.
 func (s *Store) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

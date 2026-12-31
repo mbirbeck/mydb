@@ -1,6 +1,6 @@
-# Phase 3: Write-ahead log
+# DRAFT - Phase 3: Write-ahead log
 
-Previous: [Phase 2: Sharding](../phase2-sharding/DEVELOPMENT-PLAN.md) | Next: [Phase 4: Batching](../phase4-batching/DEVELOPMENT-PLAN.md)
+Previous: [Phase 2: Sharding](../phase2-sharding/DRAFT-DEVELOPMENT-PLAN.md) | Next: [Phase 4: Batching](../phase4-batching/DRAFT-DEVELOPMENT-PLAN.md)
 
 Phase 3 saves every write to a write-ahead log (WAL) on disk before acknowledging it, and rebuilds the data from that log at startup. It has no checksums, batching, snapshots or file rotation: each write gets its own `fsync`, and there is a single log file.
 

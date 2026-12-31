@@ -1,6 +1,6 @@
-# Phase 4: Batching
+# DRAFT - Phase 4: Batching
 
-Previous: [Phase 3: Write-ahead log](../phase3-write-ahead-log/DEVELOPMENT-PLAN.md) | Next: [Phase 5: Checksums](../phase5-checksums/DEVELOPMENT-PLAN.md)
+Previous: [Phase 3: Write-ahead log](../phase3-write-ahead-log/DRAFT-DEVELOPMENT-PLAN.md) | Next: [Phase 5: Checksums](../phase5-checksums/DRAFT-DEVELOPMENT-PLAN.md)
 
 Phase 4 saves many concurrent writes with a single `fsync`, a technique also called group commit. It has no checksums, snapshots or file rotation, and the frame format does not change.
 
@@ -69,7 +69,7 @@ Recovery works as in phase 3. Each batch is one frame, so a batch that is cut sh
 
 ## Public API
 
-Unchanged from [phase 3](../phase3-write-ahead-log/DEVELOPMENT-PLAN.md#public-api).
+Unchanged from [phase 3](../phase3-write-ahead-log/DRAFT-DEVELOPMENT-PLAN.md#public-api).
 
 ## Done when
 
