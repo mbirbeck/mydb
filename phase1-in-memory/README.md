@@ -124,7 +124,7 @@ Measured on 31 December 2026. Phase 2 uses these results as its baseline.
 ### Summary
 
 - **One core is fast:** the store handles 13 to 16 million operations per second.
-- **More cores make it slower:** with 8 cores it handles 6 to 7 million operations per second, less than half as many.
+- **More cores make it slower:** with 8 cores it handles 6 to 7 million operations per second, half as many or fewer.
 - **The lock is the main cause:** with the lock removed from `Get`, reads on 8 cores were 4.6 times faster.
 
 ### Results
@@ -137,27 +137,27 @@ Each figure is the median of 10 runs. The time is the average for one operation,
 
 | Mix of calls | 1 core | 4 cores | 8 cores |
 | --- | --- | --- | --- |
-| 100% reads | 63.2 ns | 109.3 ns | 146.4 ns |
-| 90% reads | 66.5 ns | 145.8 ns | 165.9 ns |
-| 50% reads | 76.5 ns | 139.5 ns | 155.5 ns |
+| 100% reads | 61.9 ns | 106.6 ns | 144.4 ns |
+| 90% reads | 65.5 ns | 143.1 ns | 162.6 ns |
+| 50% reads | 76.2 ns | 138.5 ns | 152.5 ns |
 
 #### Operations per second
 
 | Mix of calls | 1 core | 4 cores | 8 cores |
 | --- | --- | --- | --- |
-| 100% reads | 15.8 million | 9.1 million | 6.8 million |
-| 90% reads | 15.0 million | 6.9 million | 6.0 million |
-| 50% reads | 13.1 million | 7.2 million | 6.4 million |
+| 100% reads | 16.2 million | 9.4 million | 6.9 million |
+| 90% reads | 15.3 million | 7.0 million | 6.2 million |
+| 50% reads | 13.1 million | 7.2 million | 6.6 million |
 
 #### Fastest and slowest runs
 
 | Mix of calls | 1 core | 4 cores | 8 cores |
 | --- | --- | --- | --- |
-| 100% reads | 62.7–63.6 ns | 107.8–110.6 ns | 145.5–149.9 ns |
-| 90% reads | 66.0–66.9 ns | 142.3–154.5 ns | 165.1–167.0 ns |
-| 50% reads | 76.1–77.0 ns | 137.9–141.7 ns | 150.0–164.1 ns |
+| 100% reads | 61.7–62.2 ns | 105.4–107.2 ns | 143.5–145.6 ns |
+| 90% reads | 65.0–66.2 ns | 140.2–145.2 ns | 161.6–163.2 ns |
+| 50% reads | 75.9–76.6 ns | 135.6–139.3 ns | 146.9–156.1 ns |
 
-The runs varied by up to about 9%, so treat smaller differences than that as noise.
+The runs varied by up to about 6%, so treat smaller differences than that as noise.
 
 #### Memory
 
@@ -173,19 +173,19 @@ Two checks on 100% reads support this:
 
 | | 1 core | 4 cores | 8 cores |
 | --- | --- | --- | --- |
-| With the lock | 63.2 ns | 109.3 ns | 146.4 ns |
-| Without the lock | 56.4 ns | 34.4 ns | 32.0 ns |
+| With the lock | 61.9 ns | 106.6 ns | 144.4 ns |
+| Without the lock | 54.6 ns | 32.7 ns | 31.7 ns |
 
 The chart shows the same results as reads per second:
 
-![Line chart of millions of reads per second on 1, 4 and 8 cores. With the lock, reads fall from 15.8 to 6.8 million. Without it, they rise from 17.7 to 31.3 million.](images/lock-cost.svg)
+![Line chart of millions of reads per second on 1, 4 and 8 cores. With the lock, reads fall from 16.2 to 6.9 million. Without it, they rise from 18.3 to 31.5 million.](images/lock-cost.svg)
 
-**Profiling.** Updating the lock's counter took about 12% of the time spent in `Get` on 1 core, and about 55% on 8 cores.
+**Profiling.** Updating the lock's counter took about 13% of the time spent in `Get` on 1 core, and about 53% on 8 cores.
 
 ### What this means for phase 2
 
 - Sharding gives each group of keys its own lock, so calls should compete for the same lock less often.
-- It is unlikely to make 8 cores 8 times faster. Even with no lock, reads on 8 cores were only 1.8 times faster than on 1 core, so something else also limits them. Memory allocation and garbage collection are likely causes, but this has not been confirmed.
+- It is unlikely to make 8 cores 8 times faster. Even with no lock, reads on 8 cores were only 1.7 times faster than on 1 core, so something else also limits them. Memory allocation and garbage collection are likely causes, but this has not been confirmed.
 
 ### How it was measured
 
@@ -193,7 +193,7 @@ The chart shows the same results as reads per second:
 | --- | --- |
 | Computer | Apple M2 Pro, 6 performance cores and 4 efficiency cores, 16 GB memory |
 | System | macOS 27.3.1, on mains power |
-| Go version | 1.26.4 |
+| Go version | 1.27.5 |
 | Data | 10,000 keys, 100-byte values, keys chosen at random |
 
 To repeat the main results:
