@@ -1,6 +1,6 @@
 # DRAFT - Phase 7: Compare-and-swap
 
-Previous: [Phase 6: Snapshots and file rotation](../phase6-snapshots/DRAFT-DEVELOPMENT-PLAN.md)
+Previous: [Phase 6: Snapshots and file rotation](../phase6-snapshots/DRAFT-README.md)
 
 Phase 7 adds `CompareAndSwap`, which changes a value only if it is still what the caller expects. It builds on the log writer, batching and recovery from earlier phases. This is the last planned phase.
 

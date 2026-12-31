@@ -1,6 +1,6 @@
 # DRAFT - Phase 5: Checksums
 
-Previous: [Phase 4: Batching](../phase4-batching/DRAFT-DEVELOPMENT-PLAN.md) | Next: [Phase 6: Snapshots and file rotation](../phase6-snapshots/DRAFT-DEVELOPMENT-PLAN.md)
+Previous: [Phase 4: Batching](../phase4-batching/DRAFT-README.md) | Next: [Phase 6: Snapshots and file rotation](../phase6-snapshots/DRAFT-README.md)
 
 Phase 5 adds a CRC32C checksum to every WAL frame, so recovery detects damaged data instead of loading it. Batching works as in phase 4, and there are still no snapshots or file rotation.
 
@@ -58,7 +58,7 @@ Checksums detect damage but cannot repair it, so no single-node database can ful
 
 ## Public API
 
-Unchanged from [phase 3](../phase3-write-ahead-log/DRAFT-DEVELOPMENT-PLAN.md#public-api). `ErrCorrupt` now also covers failed checksums.
+Unchanged from [phase 3](../phase3-write-ahead-log/DRAFT-README.md#public-api). `ErrCorrupt` now also covers failed checksums.
 
 ## Done when
 

@@ -1,6 +1,6 @@
 # DRAFT - Phase 6: Snapshots and file rotation
 
-Previous: [Phase 5: Checksums](../phase5-checksums/DRAFT-DEVELOPMENT-PLAN.md) | Next: [Phase 7: Compare-and-swap](../phase7-compare-and-swap/DRAFT-DEVELOPMENT-PLAN.md)
+Previous: [Phase 5: Checksums](../phase5-checksums/DRAFT-README.md) | Next: [Phase 7: Compare-and-swap](../phase7-compare-and-swap/DRAFT-README.md)
 
 Phase 6 saves the full state to a snapshot file from time to time, then deletes the log files it replaces. The frame format does not change.
 
@@ -78,7 +78,7 @@ Startup loads the newest snapshot instead of starting with an empty map, then re
 
 ## Public API
 
-The methods and errors are unchanged from [phase 3](../phase3-write-ahead-log/DRAFT-DEVELOPMENT-PLAN.md#public-api). `Config` gains two optional fields:
+The methods and errors are unchanged from [phase 3](../phase3-write-ahead-log/DRAFT-README.md#public-api). `Config` gains two optional fields:
 
 ```go
 SnapshotBytes int64        // snapshot after this much new WAL data; 0 = default

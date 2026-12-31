@@ -1,6 +1,6 @@
 # DRAFT - Phase 3: Write-ahead log
 
-Previous: [Phase 2: Sharding](../phase2-sharding/DRAFT-DEVELOPMENT-PLAN.md) | Next: [Phase 4: Batching](../phase4-batching/DRAFT-DEVELOPMENT-PLAN.md)
+Previous: [Phase 2: Sharding](../phase2-sharding/DRAFT-README.md) | Next: [Phase 4: Batching](../phase4-batching/DRAFT-README.md)
 
 Phase 3 saves every write to a write-ahead log (WAL) on disk before acknowledging it, and rebuilds the data from that log at startup. It has no checksums, batching, snapshots or file rotation: each write gets its own `fsync`, and there is a single log file.
 
@@ -101,7 +101,7 @@ The file is never shortened, so it keeps growing and startup gets slower over ti
 
 ## Public API
 
-The methods are unchanged from [phase 1](../phase1-in-memory/DEVELOPMENT-PLAN.md#public-api), but a `nil` error from a write now means the change is on disk. `Set` and `Delete` block until then. Callers cannot cancel a write, so if the disk hangs, they hang too.
+The methods are unchanged from [phase 1](../phase1-in-memory/README.md#public-api), but a `nil` error from a write now means the change is on disk. `Set` and `Delete` block until then. Callers cannot cancel a write, so if the disk hangs, they hang too.
 
 `Open` replaces `New`, because it now opens existing data as well as creating a new database. It also locks the directory, so only one process can use it at a time, and runs recovery.
 
