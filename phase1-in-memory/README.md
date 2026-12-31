@@ -22,7 +22,7 @@ This database prioritises key read and write performance, so the database stores
 ```mermaid
 flowchart LR
     R["Readers<br/>can share the lock"] --> L["One RWMutex"]
-    W["Writers<br/>need the lock alone"] --> L
+    W["Writers<br/>need exclusive access"] --> L
     L --> M["One Go map"]
 ```
 
