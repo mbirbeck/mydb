@@ -15,8 +15,11 @@ import (
 
 // Run these tests with go test -race.
 
-// TestNoMixedValues has each writer store one repeated byte, so a value with
-// two different bytes must be a mixture of two writes.
+// TestNoMixedValues tests that when one goroutine reads a value while others
+// are writing it, the reader always gets one complete value and never parts
+// of two. It does this by having each writer store a value made of a single
+// repeated letter, so if a reader ever sees two different letters, it has
+// caught a mixture.
 func TestNoMixedValues(t *testing.T) {
 	const size, rounds = 4096, 1000
 	s := newStore(t, mydb.Config{})
@@ -52,6 +55,9 @@ func TestNoMixedValues(t *testing.T) {
 	wg.Wait()
 }
 
+// TestOneSuccessfulDelete tests that when many goroutines delete the same key
+// at the same moment, exactly one of them succeeds. All the others must get
+// ErrNotFound.
 func TestOneSuccessfulDelete(t *testing.T) {
 	const goroutines, rounds = 16, 500
 	s := newStore(t, mydb.Config{})
@@ -83,7 +89,7 @@ func TestOneSuccessfulDelete(t *testing.T) {
 }
 
 // TestMixedStoreCalls tests that Set, Get and Delete work correctly when many
-// goroutines call them at the same time on the same store. This ensures the
+// goroutines call them at the same time on the same store. This tests that the
 // locking is working correctly.
 func TestMixedStoreCalls(t *testing.T) {
 	const goroutines, rounds = 50, 200
@@ -102,9 +108,7 @@ func TestMixedStoreCalls(t *testing.T) {
 }
 
 // TestCloseDuringUse checks that Close is safe to use while other goroutines
-// are using the store, and that calls made after Close get ErrClosed. The test
-// is repeated for several rounds because each round is one chance to catch a
-// problem in Close.
+// are using the store, and that calls made after Close get ErrClosed.
 func TestCloseDuringUse(t *testing.T) {
 	const goroutines, rounds = 10, 50
 
@@ -122,7 +126,7 @@ func TestCloseDuringUse(t *testing.T) {
 				}
 				started.Done()
 
-				// Keep using the store until a call returns ErrClosed.
+				// Keep using the store until the store is closed.
 				for {
 					err := mixedStoreCalls(t, s, 100)
 					if err != nil {
@@ -131,7 +135,6 @@ func TestCloseDuringUse(t *testing.T) {
 						}
 						break
 					}
-
 					// Let other goroutines run, so Close is not delayed.
 					// This speeds up the test on one CPU.
 					runtime.Gosched()
@@ -139,33 +142,31 @@ func TestCloseDuringUse(t *testing.T) {
 			})
 		}
 
-		// Wait until all 10 goroutines have used the store.
+		// Wait until all 10 goroutines have started using the store then
+		// close the store while the goroutines are still using it. The
+		// first call to Close must succeed, so any error is a failure.
 		started.Wait()
-		// Close the store while the goroutines are still using it.
 		if err := s.Close(); err != nil {
-			// The first Close must succeed, so any error is a failure.
 			t.Errorf("Close: %v", err)
 		}
-		// Call Get now that Close has returned; it must return ErrClosed.
+		// Now call Get, it must return ErrClosed.
 		if _, err := s.Get("key-0"); !errors.Is(err, mydb.ErrClosed) {
-			// Get returned something else, so report what it was.
 			t.Errorf("Get after Close: got error %v, want %v", err, mydb.ErrClosed)
 		}
-		// Wait for all 10 goroutines to finish before starting the next round.
 		wg.Wait()
 	}
 }
 
 // mixedStoreCalls calls Set, Get and Delete n times each on 10 shared keys.
-// This function is designed to be called by multiple goroutines. Each call
-// starts on a random key, so that some goroutines use different keys at the
-// same time, and some use the same key.
+// Each call to this function starts on a random key, so that when multiple
+// goroutines call this function, some will use different keys concurrently,
+// and some will use the same keys concurrently.
 func mixedStoreCalls(t *testing.T, s *mydb.Store, n int) error {
-	start := rand.IntN(10) // a random number from 0 to 9
+	start := rand.IntN(10)
 
 	for i := range n {
 		// Begin with the key numbered start, then move to the next
-		// key each time, going back to "key-0" after "key-9".
+		// key each time, wrapping back to "key-0" after "key-9".
 		key := fmt.Sprintf("key-%d", (start+i)%10)
 
 		err := s.Set(key, []byte(key))
