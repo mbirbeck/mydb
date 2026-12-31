@@ -119,7 +119,7 @@ The benchmark uses `b.RunParallel` over many keys, with 100%, 90% and 50% reads.
 
 ## Benchmark results
 
-Measured on 31 December 2026. Phase 2 uses these results as its baseline.
+The benchmarks were run and analyzed by Claude (Opus 5.6), using Claude Code. Phase 2 uses these results as its baseline.
 
 ### Summary
 
