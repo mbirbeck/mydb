@@ -129,7 +129,23 @@ Measured on 31 December 2026. Phase 2 uses these results as its baseline.
 
 ### Results
 
-![Column chart of millions of operations per second. All three mixes of calls fall from between 13 and 16 million on 1 core to between 6 and 7 million on 8 cores.](images/throughput.svg)
+```mermaid
+---
+config:
+  themeVariables:
+    xyChart:
+      plotColorPalette: "#338ced, #e76624, #00a888"
+---
+xychart-beta
+    title "The store gets slower as cores are added"
+    x-axis ["1 core", "4 cores", "8 cores"]
+    y-axis "Million operations per second" 0 --> 20
+    line [16.2, 9.4, 6.9]
+    line [15.3, 7.0, 6.2]
+    line [13.1, 7.2, 6.6]
+```
+
+🟦 100% reads · 🟧 90% reads · 🟩 50% reads. Higher is better.
 
 Each figure is the median of 10 runs. The time is the average for one operation, with all goroutines working together, so lower is better.
 
@@ -178,7 +194,22 @@ Two checks on 100% reads support this:
 
 The chart shows the same results as reads per second:
 
-![Line chart of millions of reads per second on 1, 4 and 8 cores. With the lock, reads fall from 16.2 to 6.9 million. Without it, they rise from 18.3 to 31.5 million.](images/lock-cost.svg)
+```mermaid
+---
+config:
+  themeVariables:
+    xyChart:
+      plotColorPalette: "#338ced, #d28e05"
+---
+xychart-beta
+    title "Without the lock, reads speed up as cores are added"
+    x-axis ["1 core", "4 cores", "8 cores"]
+    y-axis "Million reads per second" 0 --> 40
+    line [16.2, 9.4, 6.9]
+    line [18.3, 30.6, 31.5]
+```
+
+🟦 With the lock · 🟨 Without the lock. Higher is better.
 
 **Profiling.** Updating the lock's counter took about 13% of the time spent in `Get` on 1 core, and about 53% on 8 cores.
 
