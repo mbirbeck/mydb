@@ -113,6 +113,8 @@ func TestLimits(t *testing.T) {
 	}{
 		{"custom", mydb.Config{MaxKeyBytes: 4, MaxValueBytes: 8}, 4, 8},
 		{"defaults", mydb.Config{}, 1024, 1048576},
+		{"only key limit", mydb.Config{MaxKeyBytes: 4}, 4, 1048576},
+		{"only value limit", mydb.Config{MaxValueBytes: 8}, 1024, 8},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

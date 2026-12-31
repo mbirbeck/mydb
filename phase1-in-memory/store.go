@@ -51,7 +51,7 @@ func New(cfg Config) (*Store, error) {
 }
 
 // Get returns a copy of the value for key, or ErrNotFound if the key does not
-// exist. The value is nil only if there is an error.
+// exist.
 func (s *Store) Get(key string) ([]byte, error) {
 	if err := s.checkKey(key); err != nil {
 		return nil, err

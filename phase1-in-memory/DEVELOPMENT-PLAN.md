@@ -27,7 +27,7 @@ flowchart LR
 ```
 
 - **Reads:** `Get` takes the read lock and returns a copy of the value. Readers do not block each other.
-- **Writes:** `Set` and `Delete` take the write lock, so every other call waits until they finish. `Set` stores its own copy of the value. `Delete` checks that the key exists and removes it under the same lock, so if several callers delete one key at once, only one succeeds.
+- **Writes:** `Set` and `Delete` take the write lock, so every other call waits until they finish. `Set` stores its own copy of the key and value. `Delete` checks that the key exists and removes it under the same lock, so if several callers delete one key at once, only one succeeds.
 
 ## Public API
 
@@ -82,7 +82,7 @@ When `Get` returns an error, the value is `nil`.
 | `Set` | Creates a key; replaces a value; leaves other keys alone |
 | `Delete` | Removes a key; leaves other keys alone; a deleted key can be set again |
 | Copying | Changing the slice passed to `Set`, or returned by `Get`, does not change the stored value |
-| Limits | Keys and values exactly at the limit work; a key one byte over returns `ErrKeyTooLarge` from `Get`, `Set` and `Delete`; a value one byte over returns `ErrValueTooLarge`; neither changes anything; zero limits use the defaults |
+| Limits | Keys and values exactly at the limit work; a key one byte over returns `ErrKeyTooLarge` from `Get`, `Set` and `Delete`; a value one byte over returns `ErrValueTooLarge`; zero limits use the defaults |
 | Closing | After `Close`, `Get`, `Set` and `Delete` return `ErrClosed` |
 
 ### Edge case tests
