@@ -3,7 +3,7 @@ This is an implementation of a key value database, designed as a learning exerci
 
 ## Development phases
 
-The database is built in seven phases. Each phase has its own directory and a development plan that explains the design and how it improves on the previous phase.
+The database is built in seven phases. Each phase has its own directory and a README file that explains the design and how it improves on the previous phase.
 
 | Phase | What it adds | Status |
 | --- | --- | --- |
