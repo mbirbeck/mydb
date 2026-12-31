@@ -117,3 +117,96 @@ A randomized test runs thousands of operations on both the store and a plain Go 
 
 The benchmark uses `b.RunParallel` over many keys, with 100%, 90% and 50% reads.
 
+## Benchmark results
+
+Measured on 31 December 2026. Phase 2 uses these results as its baseline.
+
+### Summary
+
+- **One core is fast:** the store handles 13 to 16 million operations per second.
+- **More cores make it slower:** with 8 cores it handles 6 to 7 million operations per second, less than half as many.
+- **The lock is the main cause:** with the lock removed from `Get`, reads on 8 cores were 4.6 times faster.
+
+### Results
+
+![Column chart of millions of operations per second. All three mixes of calls fall from between 13 and 16 million on 1 core to between 6 and 7 million on 8 cores.](images/throughput.svg)
+
+Each figure is the median of 10 runs. The time is the average for one operation, with all goroutines working together, so lower is better.
+
+#### Time per operation
+
+| Mix of calls | 1 core | 4 cores | 8 cores |
+| --- | --- | --- | --- |
+| 100% reads | 63.2 ns | 109.3 ns | 146.4 ns |
+| 90% reads | 66.5 ns | 145.8 ns | 165.9 ns |
+| 50% reads | 76.5 ns | 139.5 ns | 155.5 ns |
+
+#### Operations per second
+
+| Mix of calls | 1 core | 4 cores | 8 cores |
+| --- | --- | --- | --- |
+| 100% reads | 15.8 million | 9.1 million | 6.8 million |
+| 90% reads | 15.0 million | 6.9 million | 6.0 million |
+| 50% reads | 13.1 million | 7.2 million | 6.4 million |
+
+#### Fastest and slowest runs
+
+| Mix of calls | 1 core | 4 cores | 8 cores |
+| --- | --- | --- | --- |
+| 100% reads | 62.7–63.6 ns | 107.8–110.6 ns | 145.5–149.9 ns |
+| 90% reads | 66.0–66.9 ns | 142.3–154.5 ns | 165.1–167.0 ns |
+| 50% reads | 76.1–77.0 ns | 137.9–141.7 ns | 150.0–164.1 ns |
+
+The runs varied by up to about 9%, so treat smaller differences than that as noise.
+
+#### Memory
+
+Each `Get` allocates 112 bytes, for its copy of the 100-byte value. Each `Set` allocates slightly more, because it copies the key as well.
+
+### Why more cores are slower
+
+Every call uses the same lock. Writers need exclusive access, so all other calls wait for them. Readers can share the lock, but each one still updates a counter inside it when it starts and when it finishes. Only one core can update that counter at a time.
+
+Two checks on 100% reads support this:
+
+**Removing the lock.** This is safe only because nothing writes during the test. The figures are the median of 5 runs.
+
+| | 1 core | 4 cores | 8 cores |
+| --- | --- | --- | --- |
+| With the lock | 63.2 ns | 109.3 ns | 146.4 ns |
+| Without the lock | 56.4 ns | 34.4 ns | 32.0 ns |
+
+The chart shows the same results as reads per second:
+
+![Line chart of millions of reads per second on 1, 4 and 8 cores. With the lock, reads fall from 15.8 to 6.8 million. Without it, they rise from 17.7 to 31.3 million.](images/lock-cost.svg)
+
+**Profiling.** Updating the lock's counter took about 12% of the time spent in `Get` on 1 core, and about 55% on 8 cores.
+
+### What this means for phase 2
+
+- Sharding gives each group of keys its own lock, so calls should compete for the same lock less often.
+- It is unlikely to make 8 cores 8 times faster. Even with no lock, reads on 8 cores were only 1.8 times faster than on 1 core, so something else also limits them. Memory allocation and garbage collection are likely causes, but this has not been confirmed.
+
+### How it was measured
+
+| | |
+| --- | --- |
+| Computer | Apple M2 Pro, 6 performance cores and 4 efficiency cores, 16 GB memory |
+| System | macOS 27.3.1, on mains power |
+| Go version | 1.26.4 |
+| Data | 10,000 keys, 100-byte values, keys chosen at random |
+
+To repeat the main results:
+
+```
+go test -run '^$' -bench . -cpu 1,4,8 -count 10 -benchtime 0.5s .
+```
+
+`make bench` runs the same benchmark once, which is enough for a quick check.
+
+### Limits of these results
+
+- They cover only small values. Larger values take longer, because every call copies the whole value.
+- `Delete` is not measured.
+- All keys are equally likely to be used. Real programs often use a few keys much more than the rest.
+- With 8 cores, some of the work must run on the slower efficiency cores, because the computer has only 6 performance cores.
