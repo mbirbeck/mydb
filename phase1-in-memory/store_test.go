@@ -52,6 +52,8 @@ func wantMissing(t testing.TB, s *mydb.Store, key string) {
 
 // Functional area tests
 
+// TestGet tests that Get returns ErrNotFound for a missing key, and the stored
+// value for an existing key.
 func TestGet(t *testing.T) {
 	s := newStore(t, mydb.Config{})
 	wantMissing(t, s, "a")
@@ -59,6 +61,8 @@ func TestGet(t *testing.T) {
 	wantValue(t, s, "a", "1")
 }
 
+// TestSet tests that Set creates a key, replaces the value of an existing key,
+// and leaves other keys alone.
 func TestSet(t *testing.T) {
 	s := newStore(t, mydb.Config{})
 	mustSet(t, s, "a", "1")
@@ -68,6 +72,8 @@ func TestSet(t *testing.T) {
 	wantValue(t, s, "b", "2")
 }
 
+// TestDelete tests that Delete removes a key and leaves other keys alone, and
+// that a deleted key can be set again.
 func TestDelete(t *testing.T) {
 	s := newStore(t, mydb.Config{})
 	mustSet(t, s, "a", "1")
@@ -82,6 +88,8 @@ func TestDelete(t *testing.T) {
 	wantValue(t, s, "a", "again")
 }
 
+// TestCopying tests that the store keeps its own copy of each value, so changing
+// the slice passed to Set, or returned by Get, does not change the stored value.
 func TestCopying(t *testing.T) {
 	t.Run("slice passed to Set", func(t *testing.T) {
 		s := newStore(t, mydb.Config{})
@@ -105,6 +113,9 @@ func TestCopying(t *testing.T) {
 	})
 }
 
+// TestLimits tests that keys and values exactly at the size limits work, and that
+// those one byte over are rejected and change nothing. It also tests that a limit
+// of zero uses the default.
 func TestLimits(t *testing.T) {
 	tests := []struct {
 		name             string
@@ -146,6 +157,8 @@ func TestLimits(t *testing.T) {
 	}
 }
 
+// TestClosing tests that Get, Set and Delete return ErrClosed after the store is
+// closed.
 func TestClosing(t *testing.T) {
 	s := newStore(t, mydb.Config{})
 	mustSet(t, s, "a", "1")
@@ -160,6 +173,8 @@ func TestClosing(t *testing.T) {
 
 // Edge case tests
 
+// TestDeleteMissingKey tests that Delete returns ErrNotFound for a key that was
+// never set, and for a key that was already deleted.
 func TestDeleteMissingKey(t *testing.T) {
 	s := newStore(t, mydb.Config{})
 	mustSet(t, s, "other", "1")
@@ -175,6 +190,7 @@ func TestDeleteMissingKey(t *testing.T) {
 	wantValue(t, s, "other", "1")
 }
 
+// TestEmptyKey tests that Get, Set and Delete return ErrEmptyKey for an empty key.
 func TestEmptyKey(t *testing.T) {
 	s := newStore(t, mydb.Config{})
 	mustSet(t, s, "other", "1")
@@ -187,6 +203,8 @@ func TestEmptyKey(t *testing.T) {
 	wantValue(t, s, "other", "1")
 }
 
+// TestSetNilValue tests that Set returns ErrNilValue for a nil value, without
+// changing an existing key or creating a missing one.
 func TestSetNilValue(t *testing.T) {
 	s := newStore(t, mydb.Config{})
 	mustSet(t, s, "existing", "1")
@@ -198,6 +216,8 @@ func TestSetNilValue(t *testing.T) {
 	wantMissing(t, s, "missing")
 }
 
+// TestSetEmptyValue tests that Set accepts an empty value, both for a new key and
+// to replace an existing value.
 func TestSetEmptyValue(t *testing.T) {
 	s := newStore(t, mydb.Config{})
 	mustSet(t, s, "existing", "1")
@@ -209,6 +229,8 @@ func TestSetEmptyValue(t *testing.T) {
 	}
 }
 
+// TestGetEmptyValue tests that Get returns an empty value as an empty slice, not
+// as nil.
 func TestGetEmptyValue(t *testing.T) {
 	s := newStore(t, mydb.Config{})
 	if err := s.Set("a", []byte{}); err != nil {
@@ -223,6 +245,8 @@ func TestGetEmptyValue(t *testing.T) {
 	}
 }
 
+// TestSecondClose tests that the first call to Close succeeds and the second
+// returns ErrClosed.
 func TestSecondClose(t *testing.T) {
 	s := newStore(t, mydb.Config{})
 	if err := s.Close(); err != nil {
@@ -231,6 +255,8 @@ func TestSecondClose(t *testing.T) {
 	wantErr(t, "second Close", s.Close(), mydb.ErrClosed)
 }
 
+// TestFailedGetReturnsNil tests that whenever Get returns an error, the value it
+// returns is nil.
 func TestFailedGetReturnsNil(t *testing.T) {
 	open := newStore(t, mydb.Config{MaxKeyBytes: 4})
 	closed := newStore(t, mydb.Config{})
@@ -261,6 +287,8 @@ func TestFailedGetReturnsNil(t *testing.T) {
 	}
 }
 
+// TestNegativeLimit tests that New returns ErrInvalidConfig and no store if either
+// limit is negative.
 func TestNegativeLimit(t *testing.T) {
 	for _, cfg := range []mydb.Config{{MaxKeyBytes: -1}, {MaxValueBytes: -1}} {
 		s, err := mydb.New(cfg)

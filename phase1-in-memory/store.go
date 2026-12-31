@@ -1,6 +1,7 @@
 package mydb
 
 import (
+	"bytes"
 	"fmt"
 	"strings"
 	"sync"
@@ -67,7 +68,7 @@ func (s *Store) Get(key string) ([]byte, error) {
 	if !ok {
 		return nil, ErrNotFound
 	}
-	return clone(value), nil
+	return bytes.Clone(value), nil
 }
 
 // Set creates or replaces the value for key. It stores a copy, so the caller
@@ -86,7 +87,7 @@ func (s *Store) Set(key string, value []byte) error {
 	// Copy before locking, to keep the lock short. The key is copied because it
 	// may be part of a much larger string, which the map would keep in memory.
 	key = strings.Clone(key)
-	stored := clone(value)
+	stored := bytes.Clone(value)
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -139,12 +140,4 @@ func (s *Store) checkKey(key string) error {
 		return ErrKeyTooLarge
 	}
 	return nil
-}
-
-// clone copies b. Unlike append([]byte(nil), b...), it never returns nil, so an
-// empty value stays empty.
-func clone(b []byte) []byte {
-	c := make([]byte, len(b))
-	copy(c, b)
-	return c
 }
