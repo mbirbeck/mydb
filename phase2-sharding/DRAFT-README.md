@@ -1,4 +1,4 @@
-# DRAFT - Phase 2: Sharding
+# Phase 2: Sharding
 
 Previous: [Phase 1: In-memory store](../phase1-in-memory/README.md) | Next: [Phase 3: Write-ahead log](../phase3-write-ahead-log/DRAFT-README.md)
 
@@ -67,9 +67,9 @@ The benchmarks were run and analyzed by Claude (Opus 5.6), using Claude Code. Bo
 
 ### Summary
 
-- **Several cores are much faster:** with 8 cores, phase 2 is 2.2 to 3.3 times faster than phase 1.
+- **Several cores are much faster:** with 8 cores, phase 2 is 2.2 to 3.2 times faster than phase 1.
 - **Adding cores now helps:** in phase 1, calls got slower as cores were added. In phase 2, 4 or 8 cores are faster than 1 for every mix of calls.
-- **One core is slower:** calls take 14 to 20% longer than in phase 1, because each one must also hash its key and find its shard.
+- **One core is slower:** calls take 15 to 20% longer than in phase 1, because each one must also hash its key and find its shard.
 
 ### Results
 
@@ -84,8 +84,8 @@ xychart-beta
     title "With 90% reads, phase 2 is faster on 4 and 8 cores"
     x-axis ["1 core", "4 cores", "8 cores"]
     y-axis "Million operations per second" 0 --> 25
-    line [15.2, 7.0, 6.1]
-    line [12.7, 20.1, 19.1]
+    line [15.2, 6.9, 6.2]
+    line [12.7, 20.1, 19.7]
 ```
 
 🟦 Phase 1 · 🟨 Phase 2. Higher is better.
@@ -96,33 +96,33 @@ Each figure is the median of 10 runs. The time is the average for one operation,
 
 | Mix of calls | Cores | Phase 1 | Phase 2 | Phase 2 compared with phase 1 |
 | --- | --- | --- | --- | --- |
-| 100% reads | 1 | 62.4 ns | 74.6 ns | 20% slower |
-| | 4 | 107.5 ns | 47.8 ns | 2.2 times faster |
-| | 8 | 144.9 ns | 44.3 ns | 3.3 times faster |
-| 90% reads | 1 | 65.8 ns | 78.5 ns | 19% slower |
-| | 4 | 143.8 ns | 49.8 ns | 2.9 times faster |
-| | 8 | 162.6 ns | 52.4 ns | 3.1 times faster |
-| 50% reads | 1 | 76.0 ns | 86.9 ns | 14% slower |
-| | 4 | 139.7 ns | 63.2 ns | 2.2 times faster |
-| | 8 | 152.9 ns | 69.7 ns | 2.2 times faster |
+| 100% reads | 1 | 62.0 ns | 74.7 ns | 20% slower |
+| | 4 | 107.4 ns | 48.0 ns | 2.2 times faster |
+| | 8 | 144.6 ns | 45.1 ns | 3.2 times faster |
+| 90% reads | 1 | 65.6 ns | 78.7 ns | 20% slower |
+| | 4 | 143.9 ns | 49.7 ns | 2.9 times faster |
+| | 8 | 162.6 ns | 50.7 ns | 3.2 times faster |
+| 50% reads | 1 | 75.8 ns | 87.2 ns | 15% slower |
+| | 4 | 136.9 ns | 63.2 ns | 2.2 times faster |
+| | 8 | 153.8 ns | 69.2 ns | 2.2 times faster |
 
 #### Operations per second in phase 2
 
 | Mix of calls | 1 core | 4 cores | 8 cores |
 | --- | --- | --- | --- |
-| 100% reads | 13.4 million | 20.9 million | 22.6 million |
-| 90% reads | 12.7 million | 20.1 million | 19.1 million |
+| 100% reads | 13.4 million | 20.9 million | 22.1 million |
+| 90% reads | 12.7 million | 20.1 million | 19.7 million |
 | 50% reads | 11.5 million | 15.8 million | 14.4 million |
 
 #### Fastest and slowest runs in phase 2
 
 | Mix of calls | 1 core | 4 cores | 8 cores |
 | --- | --- | --- | --- |
-| 100% reads | 74.2–75.7 ns | 47.0–49.2 ns | 43.2–56.5 ns |
-| 90% reads | 77.7–79.5 ns | 49.0–53.9 ns | 50.4–55.5 ns |
-| 50% reads | 85.8–88.0 ns | 62.7–65.8 ns | 68.0–70.9 ns |
+| 100% reads | 74.2–75.2 ns | 47.2–49.7 ns | 43.5–48.5 ns |
+| 90% reads | 77.3–79.2 ns | 48.9–52.4 ns | 49.7–54.9 ns |
+| 50% reads | 85.0–92.4 ns | 62.8–65.8 ns | 67.0–71.2 ns |
 
-The results on 8 cores with 100% reads varied the most, so treat that figure as less exact than the others.
+The runs varied by up to about 12%, so treat smaller differences than that as noise.
 
 #### Memory
 
@@ -137,7 +137,7 @@ Going from 4 to 8 cores makes 100% reads slightly faster, and the other two mixe
 The computer, Go version and data are the same as for the [phase 1 benchmark](../phase1-in-memory/README.md#how-it-was-measured). To repeat the results, run this in each phase's directory:
 
 ```
-go test -run '^$' -bench . -cpu 1,4,8 -count 10 -benchtime 0.3s .
+go test -run '^$' -bench . -cpu 1,4,8 -count 10 -benchtime 0.5s .
 ```
 
 The [limits of the phase 1 results](../phase1-in-memory/README.md#limits-of-these-results) apply here too.
