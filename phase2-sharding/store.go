@@ -14,10 +14,10 @@ import (
 const (
 	defaultMaxKeyBytes   = 1 << 10 // 1 KB
 	defaultMaxValueBytes = 1 << 20 // 1 MB
-)
 
-// shardCount never changes, so a key always belongs to the same shard.
-const shardCount = 256
+	// shardCount never changes, so a key always belongs to the same shard.
+	shardCount = 256
+)
 
 // Config holds the settings for a Store. The zero value uses the defaults.
 type Config struct {
