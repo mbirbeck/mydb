@@ -6,6 +6,7 @@ package mydb
 import (
 	"bytes"
 	"fmt"
+	"hash/maphash"
 	"strings"
 	"sync"
 )
@@ -14,6 +15,9 @@ const (
 	defaultMaxKeyBytes   = 1 << 10 // 1 KB
 	defaultMaxValueBytes = 1 << 20 // 1 MB
 )
+
+// shardCount never changes, so a key always belongs to the same shard.
+const shardCount = 256
 
 // Config holds the settings for a Store. The zero value uses the defaults.
 type Config struct {
@@ -27,6 +31,12 @@ type Store struct {
 	maxKeyBytes   int
 	maxValueBytes int
 
+	seed   maphash.Seed // the same for the life of the store, so keys keep their shard
+	shards [shardCount]shard
+}
+
+// shard holds part of the data, protected by its own lock.
+type shard struct {
 	mu     sync.RWMutex
 	data   map[string][]byte
 	closed bool
@@ -47,11 +57,15 @@ func New(cfg Config) (*Store, error) {
 	if cfg.MaxValueBytes == 0 {
 		cfg.MaxValueBytes = defaultMaxValueBytes
 	}
-	return &Store{
+	s := &Store{
 		maxKeyBytes:   cfg.MaxKeyBytes,
 		maxValueBytes: cfg.MaxValueBytes,
-		data:          make(map[string][]byte),
-	}, nil
+		seed:          maphash.MakeSeed(),
+	}
+	for i := range s.shards {
+		s.shards[i].data = make(map[string][]byte)
+	}
+	return s, nil
 }
 
 // Get returns a copy of the value for key, or ErrNotFound if the key does not
@@ -61,13 +75,14 @@ func (s *Store) Get(key string) ([]byte, error) {
 		return nil, err
 	}
 
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	sh := s.shardFor(key)
+	sh.mu.RLock()
+	defer sh.mu.RUnlock()
 
-	if s.closed {
+	if sh.closed {
 		return nil, ErrClosed
 	}
-	value, ok := s.data[key]
+	value, ok := sh.data[key]
 	if !ok {
 		return nil, ErrNotFound
 	}
@@ -92,13 +107,14 @@ func (s *Store) Set(key string, value []byte) error {
 	key = strings.Clone(key)
 	stored := bytes.Clone(value)
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	sh := s.shardFor(key)
+	sh.mu.Lock()
+	defer sh.mu.Unlock()
 
-	if s.closed {
+	if sh.closed {
 		return ErrClosed
 	}
-	s.data[key] = stored
+	sh.data[key] = stored
 	return nil
 }
 
@@ -108,30 +124,42 @@ func (s *Store) Delete(key string) error {
 		return err
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	sh := s.shardFor(key)
+	sh.mu.Lock()
+	defer sh.mu.Unlock()
 
-	if s.closed {
+	if sh.closed {
 		return ErrClosed
 	}
-	if _, ok := s.data[key]; !ok {
+	if _, ok := sh.data[key]; !ok {
 		return ErrNotFound
 	}
-	delete(s.data, key)
+	delete(sh.data, key)
 	return nil
 }
 
 // Close closes the database and releases all resources.
 func (s *Store) Close() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	// Hold every lock at once, so the whole store closes at a single moment.
+	// Always lock in the same order, so that two Close calls cannot deadlock.
+	for i := range s.shards {
+		s.shards[i].mu.Lock()
+		defer s.shards[i].mu.Unlock()
+	}
 
-	if s.closed {
+	if s.shards[0].closed { // the shards all close together, so checking one is enough
 		return ErrClosed
 	}
-	s.closed = true
-	s.data = nil // lets Go free the data while the caller still holds the store
+	for i := range s.shards {
+		s.shards[i].closed = true
+		s.shards[i].data = nil // lets Go free the data while the caller still holds the store
+	}
 	return nil
+}
+
+// shardFor returns the shard that holds key.
+func (s *Store) shardFor(key string) *shard {
+	return &s.shards[maphash.String(s.seed, key)%shardCount]
 }
 
 func (s *Store) checkKey(key string) error {
