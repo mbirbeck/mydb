@@ -55,12 +55,6 @@ The phase 1 tests are copied into this phase and need no changes to their setup.
 - **Distribution:** store 256,000 similar keys, such as `key-1` and `key-2`, which averages 1,000 per shard. The test fails if any shard has fewer than 800 or more than 1,200. It needs to see the private shards, so it goes in its own file in `package mydb`.
 - **Benchmark:** the phase 1 benchmark runs against phases 1 and 2 on the same machine, to show whether sharding works.
 
-## Done when
-
-- [ ] All tests from earlier phases still pass, with no change to the public API
-- [ ] Keys are spread evenly across the shards
-- [ ] The phase 1 benchmark shows higher throughput with many goroutines
-
 ## Benchmark results
 
 The benchmarks were run and analyzed by Claude (Opus 5.6), using Claude Code. Both phases were measured in the same session, taking turns, so the phase 1 figures differ slightly from those in the [phase 1 README](../phase1-in-memory/README.md#benchmark-results).
