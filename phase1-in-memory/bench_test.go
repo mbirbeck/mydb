@@ -8,16 +8,16 @@ import (
 	mydb "github.com/mbirbeck/mydb/phase1-in-memory"
 )
 
-// BenchmarkStore measures throughput when many goroutines share one store.
-// Phase 2 uses the results as its baseline.
+// BenchmarkStore measures how long an average store call takes when many goroutines
+// share one store. It does this for three mixes of reads and writes.
 func BenchmarkStore(b *testing.B) {
-	const keyCount, valueBytes = 10_000, 100
+	const keyCount, valueLength = 10_000, 100
 
 	keys := make([]string, keyCount)
 	for i := range keys {
 		keys[i] = fmt.Sprintf("key-%d", i)
 	}
-	value := make([]byte, valueBytes)
+	value := make([]byte, valueLength)
 
 	for _, readPercent := range []int{100, 90, 50} {
 		b.Run(fmt.Sprintf("reads=%d%%", readPercent), func(b *testing.B) {
