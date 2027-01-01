@@ -8,7 +8,7 @@ The database is built in seven phases. Each phase has its own directory and a RE
 | Phase | What it adds | Status |
 | --- | --- | --- |
 | [1. In-memory store](phase1-in-memory/README.md) | A concurrent key-value store, held only in memory | ✅ Complete |
-| [2. Sharding](phase2-sharding/DRAFT-README.md) | Many maps, each with its own lock, so callers wait less | ✅ Complete |
+| [2. Sharding](phase2-sharding/README.md) | Many maps, each with its own lock, so callers wait less | ✅ Complete |
 | [3. Write-ahead log](phase3-write-ahead-log/DRAFT-README.md) | Every write is saved to disk and restored after a restart | 🚧 In progress |
 | [4. Batching](phase4-batching/DRAFT-README.md) | Many concurrent writes share one disk sync | ⬜ Not started |
 | [5. Checksums](phase5-checksums/DRAFT-README.md) | Damaged data is detected instead of loaded | ⬜ Not started |

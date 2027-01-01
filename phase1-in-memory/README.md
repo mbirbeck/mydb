@@ -1,6 +1,6 @@
 # Phase 1: In-memory store
 
-Next: [Phase 2: Sharding](../phase2-sharding/DRAFT-README.md)
+Next: [Phase 2: Sharding](../phase2-sharding/README.md)
 
 
 Phase 1 is a concurrent key-value byte store. It is a Go library, so programs import and use it directly. All data is lost when the process exits.

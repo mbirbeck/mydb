@@ -124,7 +124,22 @@ Memory use per call is the same as in phase 1: one allocation of about 112 to 11
 
 ### Why 8 cores are not much faster than 4
 
-Going from 4 to 8 cores makes 100% reads slightly faster, and the other two mixes slightly slower. Locks may not be the main limit here: in phase 1, even reads with no lock at all barely improved from 4 to 8 cores (32.7 to 31.7 ns). The cause has not been confirmed.
+The main cause found is Go's garbage collector, which frees memory the program no longer needs. Every `Get` allocates a copy of the value, so millions of reads per second leave a lot to clean up.
+
+This was tested with 100% reads, with the garbage collector on and off. A simple calculation that uses no shared memory was run for comparison. The figures are the speed compared with 1 core, from the median of 5 short runs:
+
+| Cores | Phase 2 | Phase 2, garbage collector off | Simple calculation |
+| --- | --- | --- | --- |
+| 2 | 1.6 times | 1.7 times | 1.9 times |
+| 4 | 1.6 times | 2.2 times | 3.9 times |
+| 6 | 1.6 times | 2.7 times | 5.7 times |
+| 8 | 1.7 times | 2.8 times | 7.1 times |
+
+- **Garbage collector:** turning it off cut the time per read on 8 cores from 43.4 to 24.4 ns.
+- **Efficiency cores:** these have only a small effect. The computer has 6 performance cores, but phase 2 stops improving at 2 cores, long before the efficiency cores are needed.
+- **Other causes:** even with the garbage collector off, 8 cores are only 2.8 times as fast as 1. Allocating memory and updating the locks are likely causes, but this has not been confirmed.
+
+The benchmark's store holds only about 1 MB of values, and Go runs the garbage collector more often when a program holds little data. A larger store should be affected less, but this has not been tested.
 
 ### How it was measured
 
