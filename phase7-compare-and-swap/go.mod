@@ -1,3 +1,3 @@
 module github.com/mbirbeck/mydb/phase7-compare-and-swap
 
-go 1.26.4
+go 1.27.5
