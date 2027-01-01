@@ -13,8 +13,9 @@ import (
 
 var seedFlag = flag.Uint64("seed", 0, "seed for TestRandomOperations; 0 picks one at random")
 
-// TestRandomOperations makes the same random calls on a store and a plain map,
-// and checks that they always agree. To repeat a failed run, pass its seed:
+// TestRandomOperations writes random values to a store and a plain map, deletes
+// random keys from both, and checks that reading a key gives the same result
+// from each. To repeat a failed run, pass its seed:
 //
 //	go test -run TestRandomOperations . -args -seed N
 func TestRandomOperations(t *testing.T) {
@@ -27,45 +28,45 @@ func TestRandomOperations(t *testing.T) {
 	t.Logf("seed %d", seed) // printed only on failure or with -v
 	rng := rand.New(rand.NewPCG(seed, 0))
 
-	s := newStore(t, mydb.Config{})
-	model := make(map[string][]byte)
+	store := newStore(t, mydb.Config{})
+	goMap := make(map[string][]byte)
 
 	checkGet := func(key string) {
 		t.Helper()
-		got, err := s.Get(key)
-		want, ok := model[key]
+		storeValue, err := store.Get(key)
+		goMapValue, ok := goMap[key]
 		if !ok {
 			wantErr(t, "Get of a missing key", err, mydb.ErrNotFound)
 			return
 		}
-		if err != nil || !bytes.Equal(got, want) {
-			t.Fatalf("Get(%q) = %q, %v; want %q", key, got, err, want)
+		if err != nil || !bytes.Equal(storeValue, goMapValue) {
+			t.Fatalf("Get(%q) = %q, %v; want %q", key, storeValue, err, goMapValue)
 		}
 	}
 
 	for range operations {
 		key := fmt.Sprintf("key-%d", rng.IntN(keys))
 		switch rng.IntN(3) {
-		case 0:
+		case 0: // Get
 			checkGet(key)
-		case 1:
+		case 1: // Set
 			value := make([]byte, rng.IntN(20)) // sometimes empty
 			for i := range value {
 				value[i] = byte(rng.Uint32())
 			}
-			if err := s.Set(key, value); err != nil {
+			if err := store.Set(key, value); err != nil {
 				t.Fatalf("Set(%q): %v", key, err)
 			}
-			model[key] = value
-		case 2:
+			goMap[key] = value
+		case 2: // Delete
 			var want error
-			if _, ok := model[key]; !ok {
+			if _, ok := goMap[key]; !ok {
 				want = mydb.ErrNotFound
 			}
-			if err := s.Delete(key); !errors.Is(err, want) {
+			if err := store.Delete(key); !errors.Is(err, want) {
 				t.Fatalf("Delete(%q): got error %v, want %v", key, err, want)
 			}
-			delete(model, key)
+			delete(goMap, key)
 		}
 	}
 
